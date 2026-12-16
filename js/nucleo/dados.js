@@ -20,23 +20,40 @@ export function useEstado() {
   return S;
 }
 
+// site sem service worker: a página fala direto com o armazenamento (js/nucleo/local.js) e os arquivos
+// gravados viram endereços blob: na hora de mostrar (resolver)
+let local = null; const mapa = new Map();
+export const resolver = (s) => (local && typeof s === 'string' && mapa.get(s)) || s;
+async function pedirLocal(url, o, headers) {
+  const r = await local.api(new Request(new URL(url, location.href), { method: o.method || 'GET', headers, body: o.body }), url.slice(4).split('/').map(decodeURIComponent));
+  if (r.ok && /^api\/arquivos\//.test(url) && o.method === 'PUT') { const src = await r.clone().text(), b = await local.lerArquivo((contaAtual() || {}).id + '/' + decodeURIComponent(src.split('/').pop())); if (b) mapa.set(src, URL.createObjectURL(b)); }
+  return r;
+}
 async function pedir(url, o = {}) {
-  let r;
-  try { r = await fetch(url, { ...o, headers: { 'X-Estudio': '1', ...(CLIENTE ? { 'X-Conta': (contaAtual() || {}).id || '' } : {}) } }); } catch { throw new Error(CLIENTE ? 'O navegador não conseguiu gravar. Recarregue a página.' : 'O servidor local não respondeu. Confira se a janela do Estúdio continua aberta.'); }
+  let r; const headers = { 'X-Estudio': '1', ...(CLIENTE ? { 'X-Conta': (contaAtual() || {}).id || '' } : {}) };
+  try { r = local && url.startsWith('api/') ? await pedirLocal(url, o, headers) : await fetch(url, { ...o, headers }); } catch { throw new Error(CLIENTE ? 'O navegador não conseguiu gravar. Recarregue a página.' : 'O servidor local não respondeu. Confira se a janela do Estúdio continua aberta.'); }
   if (!r.ok) throw new Error(await r.text() || 'Erro ' + r.status);
   return r;
 }
-async function ligarFonte(nome, src) { const ff = new FontFace(nome, `url("${src}")`); document.fonts.add(await ff.load()); }
+async function ligarFonte(nome, src) { const ff = new FontFace(nome, `url("${resolver(src)}")`); document.fonts.add(await ff.load()); }
 
 // situações da primeira versão do estúdio. "Aprovada" sem registro de quem aprovou volta para a fila de aprovação
 const ANTIGO = { rascunho: 'criacao', exportada: 'criacao', noar: 'criacao', aprovada: 'aprovacao' };
 // no site, quem responde a api/ é o sw.js, que grava tudo no próprio navegador (IndexedDB), separado por conta
 async function prepararSW() {
-  const sw = navigator.serviceWorker; if (!sw) throw new Error('Este navegador não guarda o estúdio. Use o Chrome, o Edge ou o Safari atualizados.');
-  await sw.register('sw.js'); await sw.ready;
-  if (!sw.controller) await Promise.race([new Promise((r) => sw.addEventListener('controllerchange', r, { once: true })), new Promise((r) => setTimeout(r, 2500))]);
-  if (!sw.controller) { if (!sessionStorage.swTentou) { sessionStorage.swTentou = 1; location.reload(); await new Promise(() => {}); } throw new Error('O navegador não ligou o armazenamento do estúdio. Recarregue a página.'); }
-  delete sessionStorage.swTentou;
+  const sw = navigator.serviceWorker;
+  try {
+    if (!sw) throw 0;
+    await sw.register('sw.js'); await sw.ready;
+    if (!sw.controller) await Promise.race([new Promise((r) => sw.addEventListener('controllerchange', r, { once: true })), new Promise((r) => setTimeout(r, 2500))]);
+    if (!sw.controller) { if (!sessionStorage.swTentou) { sessionStorage.swTentou = 1; location.reload(); await new Promise(() => {}); } throw 0; }
+    delete sessionStorage.swTentou; return;
+  } catch { /* sem service worker: segue com o armazenamento na própria página */ }
+  if (!window.indexedDB) throw new Error('Este navegador não guarda dados. Abra o link no Chrome ou no Safari.');
+  await import('./local.js'); local = globalThis.EstudioLocal;
+  for (const [src, b] of await local.arquivosDa((contaAtual() || {}).id)) mapa.set(src, URL.createObjectURL(b));
+  const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) { d.set.call(this, resolver(v)); } });
 }
 export async function iniciar() {
   try {

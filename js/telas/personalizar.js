@@ -1,7 +1,7 @@
 // Personalização (modo cliente): a marca do cliente no lugar da Tutory. Logo nas peças e no topo do site,
 // @ do perfil, cor de destaque, fundo do sistema, fonte e os arquivos da marca.
 import { html } from '../lib/preact-htm.js';
-import { S, useEstado, gravar, enviarImagem, enviarFoto, enviarFonte, excluirFotos } from '../nucleo/dados.js';
+import { S, useEstado, gravar, enviarImagem, enviarFoto, enviarFonte, excluirFotos, resolver } from '../nucleo/dados.js';
 import { definirIdentidade } from '../nucleo/identidade.js';
 import { contaAtual } from '../nucleo/conta.js';
 import { Titulo, Campo, Soltar, dizer, tentar, pl, useVisto } from '../ui.js';
@@ -9,7 +9,7 @@ import { Titulo, Campo, Soltar, dizer, tentar, pl, useVisto } from '../ui.js';
 export function aplicarAparencia(m = {}) {
   const d = document.documentElement, r = d.style;
   if (m.cor) { r.setProperty('--luz', m.cor); r.setProperty('--luz-clara', m.cor); } else { r.removeProperty('--luz'); r.removeProperty('--luz-clara'); }
-  if (m.fundo) { r.setProperty('--fundo-img', `url("${m.fundo}")`); d.dataset.fundo = '1'; } else { r.removeProperty('--fundo-img'); delete d.dataset.fundo; }
+  if (m.fundo) { r.setProperty('--fundo-img', `url("${resolver(m.fundo)}")`); d.dataset.fundo = '1'; } else { r.removeProperty('--fundo-img'); delete d.dataset.fundo; }
 }
 const marca = () => (S.ajustes.marca = S.ajustes.marca || {});
 function muda(campos) { Object.assign(marca(), campos); for (const k in campos) if (campos[k] == null || campos[k] === '') delete marca()[k]; definirIdentidade(marca()); aplicarAparencia(marca()); gravar('ajustes'); }
