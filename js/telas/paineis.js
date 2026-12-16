@@ -1,6 +1,6 @@
 // Painéis do editor: propriedades, camadas, modelo, conselho e medidas.
 import { html, useState, useEffect, useRef } from '../lib/preact-htm.js';
-import { CLIENTE } from '../config.js';
+import { marcaPropria } from '../nucleo/conta.js';
 import { S, todasFotos, foto, enviarFoto, vestirFoto, enviarFonte, gravarPeca, todasRefs } from '../nucleo/dados.js';
 import { PALETA, NOMES_COR, FONTES_CASA, FORMATOS, TIPOS_FOTO, formato, TEMAS } from '../nucleo/marca.js';
 import { ICONES, FILTROS0, acomodar, carregarFonte, semMarca, uid, prender, carregarImagem } from '../nucleo/motor.js';
@@ -128,7 +128,7 @@ function Elementos({ E, re }) {
       <button type="button" class="acao" aria-pressed=${E.ferr === 'pincel' && !E.luz} onClick=${() => ferr('pincel', false)}><${Ic} n="pincel" t="16" />Pincel comum</button></div>
       <p class="q3">O pincel de luz pinta numa camada "Luz" que só clareia. A borracha apaga com a borda macia só a camada escolhida, e dá para desfazer.</p></div>
     <div class="gp"><h4>Luzes prontas</h4><div class="el-grade">${LUZES.map((L) => html`<button type="button" class="el" disabled=${!!anda} onClick=${() => luz(L)}><i class=${'luz-am ' + L.forma} style=${`--c:rgb(${L.cor})`} /><span>${anda === L.id ? 'Criando…' : L.nome}</span></button>`)}</div></div>
-    <div class="gp"><h4>${CLIENTE ? 'Sua marca' : 'Logos da casa'}</h4>${CLIENTE && !logos().length ? html`<p class="q">Suba sua logo em <a href="#/marca">Personalização</a> e ela aparece aqui.</p>` : ''}<div class="el-grade">${logos().map((l) => html`<button type="button" class="el logo" onClick=${() => poe(l.src, l.nome)}><img src=${l.src} alt="" loading="lazy" /><span>${l.nome}</span></button>`)}</div></div>
+    <div class="gp"><h4>${marcaPropria() ? 'Sua marca' : 'Logos da casa'}</h4>${marcaPropria() && !logos().length ? html`<p class="q">Suba sua logo em <a href="#/marca">Personalização</a> e ela aparece aqui.</p>` : ''}<div class="el-grade">${logos().map((l) => html`<button type="button" class="el logo" onClick=${() => poe(l.src, l.nome)}><img src=${l.src} alt="" loading="lazy" /><span>${l.nome}</span></button>`)}</div></div>
     <div class="gp"><h4>Do computador</h4><${Soltar} class="solta" recebe=${sobe}><${Ic} n="subir" /><span>Enviar PNG, JPG ou WebP (logo, textura, ícone, luz)</span><//>
       ${meus.length > 0 && html`<div class="el-grade" style="margin-top:12px">${meus.map((f) => html`<button type="button" class="el logo" title=${f.nome} onClick=${() => poe(f.src, f.nome, /^luz-|^Brilho|^Halo|^Feixe|^Faixa|^Reflexo|^Bokeh/.test(f.nome) ? { mistura: 'screen' } : {})}><img src=${f.mini || f.src} alt="" loading="lazy" /><span>${f.nome}</span></button>`)}</div>`}</div>`;
 }

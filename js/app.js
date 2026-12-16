@@ -15,15 +15,15 @@ import { Conselho } from './telas/conselho.js';
 import { Trafego } from './telas/trafego.js';
 import { Calculos } from './telas/calculos.js';
 import { CLIENTE } from './config.js';
-import { contaAtual, sair } from './nucleo/conta.js';
+import { contaAtual, sair, marcaPropria } from './nucleo/conta.js';
 import { identidade } from './nucleo/identidade.js';
 import { Login } from './telas/login.js';
 import { Personalizar, aplicarAparencia } from './telas/personalizar.js';
 
-const ESQ = [['/', 'Criar'], ['/pecas', 'Peças'], ['/carrosseis', 'Carrosséis'], ['/aprovacao', 'Aprovação']], DIR = [['/memoria', 'Memória'], ['/referencias', 'Referências'], ['/conselho', 'Conselho'], ['/trafego', 'Tráfego'], ['/calculos', 'Cálculos'], ...(CLIENTE ? [['/marca', 'Personalização']] : [])];
+const ESQ = [['/', 'Criar'], ['/pecas', 'Peças'], ['/carrosseis', 'Carrosséis'], ['/aprovacao', 'Aprovação']], DIR = [['/memoria', 'Memória'], ['/referencias', 'Referências'], ['/conselho', 'Conselho'], ['/trafego', 'Tráfego'], ['/calculos', 'Cálculos'], ...(marcaPropria() ? [['/marca', 'Personalização']] : [])];
 // no estúdio da casa a logo é a da Tutory; no site, a que o cliente subiu (ou o nome dele, enquanto não subiu)
 function Logo({ claro }) {
-  if (!CLIENTE) return html`<img src=${claro ? 'marca/logos/tutory_preta.png' : 'marca/logos/tutory_branca.png'} alt="Tutory" />`;
+  if (!marcaPropria()) return html`<img src=${claro ? 'marca/logos/tutory_preta.png' : 'marca/logos/tutory_branca.png'} alt="Tutory" />`;
   const i = identidade(), src = claro ? i.escura || i.clara : i.clara || i.escura;
   return src ? html`<img src=${src} alt=${i.nome || 'Início'} />` : html`<span class="marca-nome">${i.nome || (contaAtual() || {}).nome || 'Estúdio'}</span>`;
 }
@@ -47,13 +47,13 @@ function Trilho() {
   useEffect(() => { let q; const f = () => { q = 0; const h = document.documentElement.scrollHeight, v = innerHeight, i = r.current; if (!i) return; i.style.height = h > v + 2 ? v / h * v + 'px' : 0; i.style.transform = `translateY(${scrollY / h * v}px)`; }, g = () => { q = q || requestAnimationFrame(f); }; addEventListener('scroll', g, { passive: true }); addEventListener('resize', g); const o = new ResizeObserver(g); o.observe(document.body); g(); return () => { removeEventListener('scroll', g); removeEventListener('resize', g); o.disconnect(); }; }, []);
   return html`<div class="trilho" aria-hidden="true"><i ref=${r} /></div>`;
 }
-const TELAS = { '': Inicio, pecas: Pecas, carrosseis: Carrosseis, aprovacao: Aprovacao, memoria: Memoria, referencias: Referencias, conselho: Conselho, trafego: Trafego, calculos: Calculos, ...(CLIENTE ? { marca: Personalizar } : {}) };
+const TELAS = { '': Inicio, pecas: Pecas, carrosseis: Carrosseis, aprovacao: Aprovacao, memoria: Memoria, referencias: Referencias, conselho: Conselho, trafego: Trafego, calculos: Calculos, ...(marcaPropria() ? { marca: Personalizar } : {}) };
 const NOMES = { '': 'Criar', pecas: 'Peças', carrosseis: 'Carrosséis', aprovacao: 'Aprovação', memoria: 'Memória', referencias: 'Referências', conselho: 'Conselho', trafego: 'Tráfego', calculos: 'Cálculos', peca: 'Editor', marca: 'Personalização' };
 
 function App() {
   useEstado(); const [r, setR] = useState(rota);
   useEffect(() => { const f = () => setR(rota()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  const editor = r[0] === 'peca'; useEffect(() => { document.title = (NOMES[r[0]] || 'Criar') + (CLIENTE ? ' · ' + (identidade().nome || 'Estúdio de criativos') : ' · Estúdio Tutory'); scrollTo(0, 0); lenis && lenis.scrollTo(0, { immediate: true, force: true }); }, [r[0]]);
+  const editor = r[0] === 'peca'; useEffect(() => { document.title = (NOMES[r[0]] || 'Criar') + (marcaPropria() ? ' · ' + (identidade().nome || 'Estúdio de criativos') : ' · Estúdio Tutory'); scrollTo(0, 0); lenis && lenis.scrollTo(0, { immediate: true, force: true }); }, [r[0]]);
   useEffect(() => {
     if (editor || matchMedia('(prefers-reduced-motion: reduce)').matches) return; lenis = new Lenis({ lerp: 0.1, autoRaf: true, allowNestedScroll: true }); return () => { lenis.destroy(); lenis = null; };
   }, [editor]);
@@ -64,4 +64,4 @@ function App() {
 }
 render(html`<${App} />`, document.getElementById('app'));
 poeira();
-if (!CLIENTE || contaAtual()) iniciar().then(() => { aplicarTema(S.ajustes.tema || 'escuro'); if (CLIENTE) aplicarAparencia(S.ajustes.marca); });
+if (!CLIENTE || contaAtual()) iniciar().then(() => { aplicarTema(S.ajustes.tema || 'escuro'); if (marcaPropria()) aplicarAparencia(S.ajustes.marca); });

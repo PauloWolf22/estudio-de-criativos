@@ -1,6 +1,7 @@
 // Todas as peças, por campanha, com seleção e exportação em lote.
 import { html, useState, useMemo, useEffect } from '../lib/preact-htm.js';
 import { S, useEstado, apagarPecas, restaurarPecas, gravarPeca, abrirSaida, lerLixeira } from '../nucleo/dados.js';
+import { CLIENTE } from '../config.js';
 import { formato, temaDoc } from '../nucleo/marca.js';
 import { duplicar } from '../nucleo/briefing.js';
 import { exportar } from '../nucleo/exportar.js';
@@ -18,7 +19,7 @@ export function Exportador({ pecas, pagina = null, depois }) {
   return html`<${Alterna} nome="Tipo de arquivo" v=${tipo} muda=${setTipo} ops=${[['png', 'PNG'], ['jpg', 'JPEG'], ['pdf', 'PDF']]} />
     <${Sel} nome="Tamanho" v=${esc} muda=${setEsc} ops=${[['1', 'Tamanho real'], ['2', 'Dobro, 2x']]} />
     ${tipo !== 'png' && html`<${Sel} nome="Qualidade" v=${q} muda=${setQ} ops=${[['98', 'Qualidade máxima'], ['92', 'Qualidade alta'], ['80', 'Arquivo leve']]} />`}
-    <${Sel} nome="Destino" v=${onde} muda=${setOnde} ops=${[['baixar', 'Baixar'], ['pasta', 'Gravar na pasta saida']]} />
+    ${!CLIENTE && html`<${Sel} nome="Destino" v=${onde} muda=${setOnde} ops=${[['baixar', 'Baixar'], ['pasta', 'Gravar na pasta saida']]} />`}
     <${Pilula} class="peq" disabled=${!!an || !pecas.length} onClick=${vai}>${an ? `${an[0]} de ${an[1]}` : onde === 'pasta' ? 'Gravar' : 'Baixar'}<//>`;
 }
 

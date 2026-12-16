@@ -3,7 +3,7 @@ import { useState, useEffect } from '../lib/preact-htm.js';
 import { carregarImagem } from './motor.js';
 import { FOTOS, MODELOS_CASA } from './marca.js';
 import { CLIENTE } from '../config.js';
-import { contaAtual } from './conta.js';
+import { contaAtual, marcaPropria } from './conta.js';
 import { definirIdentidade } from './identidade.js';
 
 export const S = {
@@ -20,8 +20,8 @@ export function useEstado() {
   return S;
 }
 
-// site sem service worker: a página fala direto com o armazenamento (js/nucleo/local.js) e os arquivos
-// gravados viram endereços blob: na hora de mostrar (resolver)
+// no site, quem responde a api/ é o armazenamento da própria página (js/nucleo/local.js, IndexedDB por conta), e os
+// arquivos gravados viram endereços blob: na hora de mostrar (resolver). Sem service worker: funciona em qualquer navegador.
 let local = null; const mapa = new Map();
 export const resolver = (s) => (local && typeof s === 'string' && mapa.get(s)) || s;
 async function pedirLocal(url, o, headers) {
@@ -39,16 +39,9 @@ async function ligarFonte(nome, src) { const ff = new FontFace(nome, `url("${res
 
 // situações da primeira versão do estúdio. "Aprovada" sem registro de quem aprovou volta para a fila de aprovação
 const ANTIGO = { rascunho: 'criacao', exportada: 'criacao', noar: 'criacao', aprovada: 'aprovacao' };
-// no site, quem responde a api/ é o sw.js, que grava tudo no próprio navegador (IndexedDB), separado por conta
-async function prepararSW() {
-  const sw = navigator.serviceWorker;
-  try {
-    if (!sw) throw 0;
-    await sw.register('sw.js'); await sw.ready;
-    if (!sw.controller) await Promise.race([new Promise((r) => sw.addEventListener('controllerchange', r, { once: true })), new Promise((r) => setTimeout(r, 2500))]);
-    if (!sw.controller) { if (!sessionStorage.swTentou) { sessionStorage.swTentou = 1; location.reload(); await new Promise(() => {}); } throw 0; }
-    delete sessionStorage.swTentou; return;
-  } catch { /* sem service worker: segue com o armazenamento na própria página */ }
+async function prepararLocal() {
+  // a primeira versão do site usava service worker: desliga o que tiver ficado registrado (os dados são os mesmos)
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
   if (!window.indexedDB) throw new Error('Este navegador não guarda dados. Abra o link no Chrome ou no Safari.');
   await import('./local.js'); local = globalThis.EstudioLocal;
   for (const [src, b] of await local.arquivosDa((contaAtual() || {}).id)) mapa.set(src, URL.createObjectURL(b));
@@ -57,7 +50,7 @@ async function prepararSW() {
 }
 export async function iniciar() {
   try {
-    if (CLIENTE) await prepararSW();
+    if (CLIENTE) await prepararLocal();
     const doc = async (n) => (await pedir('api/doc/' + n)).json();
     const [p, r, f, t, c, a, b, me, br] = await Promise.all([pedir('api/pecas').then((x) => x.json()), doc('referencias'), doc('fotos'), doc('trafego'), doc('conselho'), doc('ajustes'), doc('rascunho'), doc('memoria'), doc('brand')]);
     S.memoria = { ...S.memoria, ...me }; S.brand = { ...S.brand, ...br }; for (const x of p) { if (x.status === 'noar') x.noAr = true; x.status = ANTIGO[x.status] || x.status; }
@@ -111,7 +104,7 @@ export const mudouDesdeVersao = (p) => { const u = (p.versoes || [])[p.versoes ?
 
 export function novoCodigo() {
   const maior = Math.max(S.ajustes.contador || 0, ...S.pecas.map((p) => +(p.codigo || '').slice(4) || 0)); S.ajustes.contador = maior + 1; gravar('ajustes');
-  return (CLIENTE ? 'PEC-' : 'TTY-') + String(S.ajustes.contador).padStart(4, '0');
+  return (marcaPropria() ? 'PEC-' : 'TTY-') + String(S.ajustes.contador).padStart(4, '0');
 }
 export const peca = (id) => S.pecas.find((p) => p.id === id);
 // excluir uma foto tira ela de todas as escolhas, mas as peças que já usam continuam achando

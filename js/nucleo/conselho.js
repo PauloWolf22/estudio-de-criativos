@@ -1,5 +1,5 @@
 // Os três conselheiros. Cada achado sai de uma medição na peça ou de uma regra registrada da casa, e diz de onde veio.
-import { CLIENTE } from '../config.js';
+import { marcaPropria } from './conta.js';
 import { VENCIDOS, AUTOELOGIO, numerosSoltos, textoBrand } from './brand.js';
 import { PALETA, CTA, CTA_FECHO, formato, temaDoc } from './marca.js';
 import { semMarca, medirBotao, uid, acomodar, FILTROS0 } from './motor.js';
@@ -8,7 +8,7 @@ import { corRgb, corHex, distancia, contraste, lum, cruza, limites } from './med
 export const CONSELHEIROS = [
   { id: 'arte', nome: 'O cético', area: 'Direção de arte', foco: 'Hierarquia, composição, foto e corte', bio: 'Parte do princípio de que a peça ainda não funciona. Pergunta o que o olho vê primeiro e o que dá para tirar.',
     persona: 'Você é um diretor de arte sênior, cético, com 20 anos de propaganda brasileira. Não elogia por educação. Olha hierarquia, composição, uso da foto, corte, ritmo e se a ideia é percebida em um segundo.' },
-  { id: 'brand', nome: 'O técnico', area: CLIENTE ? 'Brand' : 'Brand Tutory', foco: 'Fonte, cor, CTA, área segura e assinatura', bio: 'Conhece o guia de cor e o registro de decisões. Só aceita exceção quando ela está escrita em algum lugar.',
+  { id: 'brand', nome: 'O técnico', area: marcaPropria() ? 'Brand' : 'Brand Tutory', foco: 'Fonte, cor, CTA, área segura e assinatura', bio: 'Conhece o guia de cor e o registro de decisões. Só aceita exceção quando ela está escrita em algum lugar.',
     persona: 'Você é um especialista em brand, técnico e literal. Confere se a peça segue o sistema da Tutory: Manrope (título 800, final da frase em 300 itálico azul), paleta #020308 #0040C8 #3B7BF5 #7FA6FF #D0DDEF #FDFDFE, dourado só no Black Book, logo ou perfil presentes e legíveis, margens de 80 px, CTA padrão do canal.' },
   { id: 'uiux', nome: 'O anti-IA', area: 'UI/UX', foco: 'Leitura no celular e cara de peça pronta', bio: 'Lê no celular, com o polegar passando. Caça o que denuncia peça feita por máquina: frase pronta, vidro demais, foto plastificada, tudo igual.',
     persona: 'Você é especialista em UI/UX e em tirar a cara de IA de peças gráficas. Aponta clichês visuais e verbais de IA (simetria genérica, excesso de vidro e brilho, frases prontas, foto plastificada, mesmo esqueleto), legibilidade no celular e o que deixaria a peça com mão humana.' },
@@ -95,7 +95,7 @@ export function analisar(p, i, m, todas = []) {
         if (b.y < st) x.y += st - b.y; else if (b.y + b.h > p.h - sb) x.y -= b.y + b.h - (p.h - sb);
       } });
   }
-  if (T.logo && !m.camadas.some((c) => ['logo', 'assinatura'].includes(c.papel))) poe('brand', 'sem-logo', 'alto', CLIENTE ? 'Sem logo nem perfil' : 'Sem logo nem @tutoryoficial', 'Toda peça da casa assina no alto.',
+  if (T.logo && !m.camadas.some((c) => ['logo', 'assinatura'].includes(c.papel))) poe('brand', 'sem-logo', 'alto', marcaPropria() ? 'Sem logo nem perfil' : 'Sem logo nem @tutoryoficial', 'Toda peça da casa assina no alto.',
     { rotulo: 'Colocar a logo', corrigir: (pg) => { pg.camadas.push({ id: uid(), tipo: 'img', nome: 'Logo', papel: 'logo', src: T.logo, ajuste: 'conter', fx: 0, x: se, y: st > 120 ? st + 20 : st, w: 187, h: 44, rot: 0, op: 1 }); } });
   for (const t of letras) {
     if (/[—–]| - /.test(t.c.texto)) poe('brand', 'travessao', 'medio', 'Travessão na copy', `Em "${curto(t.c.texto)}". A casa não usa.`, { camada: t.c.id, rotulo: 'Trocar por vírgula', corrigir: (pg) => { const c = acha(pg, t.c.id); c.texto = c.texto.replace(/\s*[—–]\s*| - /g, ', '); acomodar(c); } });

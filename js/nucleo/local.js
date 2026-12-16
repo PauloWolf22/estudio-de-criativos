@@ -1,6 +1,5 @@
 // Armazenamento do site (modo cliente), no IndexedDB deste navegador, separado por conta. Mesmas rotas e respostas do
-// servidor/Servidor.cs. Serve ao sw.js (importScripts) e à própria página quando o navegador não tem service worker
-// (navegador interno do WhatsApp ou do Instagram no iPhone, aba anônima do Firefox). Sem import nem export de propósito.
+// servidor/Servidor.cs. A página carrega este arquivo e chama EstudioLocal.api no lugar do fetch (ver dados.js).
 (() => {
   const LOJAS = ['docs', 'pecas', 'lixeira', 'versoes', 'arquivos'];
   let banco;

@@ -1,7 +1,7 @@
 // Elementos para pôr por cima da peça: logos da casa e luzes desenhadas aqui mesmo, em PNG transparente.
 // As luzes entram com mesclagem "Divisão" (screen), que só clareia: funcionam em fundo claro e escuro.
 
-import { CLIENTE } from '../config.js';
+import { marcaPropria } from './conta.js';
 import { identidade } from './identidade.js';
 const CASA_LOGOS = [
   ['tutory_branca.png', 'Tutory branca'], ['tutory_preta.png', 'Tutory preta'], ['tutory_azul.png', 'Tutory azul'],
@@ -9,7 +9,7 @@ const CASA_LOGOS = [
   ['tmb_preto.png', 'TMB preto'], ['blackbook_mono.png', 'Black Book'], ['avatar.png', 'Avatar'],
 ].map(([a, nome]) => ({ src: 'marca/logos/' + a, nome }));
 // no site, as logos são as que o cliente subiu em Personalização
-export const logos = () => CLIENTE ? [['clara', 'Logo clara'], ['escura', 'Logo escura'], ['avatar', 'Símbolo']].map(([k, nome]) => ({ src: identidade()[k], nome })).filter((l) => l.src) : CASA_LOGOS;
+export const logos = () => marcaPropria() ? [['clara', 'Logo clara'], ['escura', 'Logo escura'], ['avatar', 'Símbolo']].map(([k, nome]) => ({ src: identidade()[k], nome })).filter((l) => l.src) : CASA_LOGOS;
 
 const AZUL = '127,166,255', BRANCO = '255,255,255', OURO = '232,210,154';
 export const LUZES = [

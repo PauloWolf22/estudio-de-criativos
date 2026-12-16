@@ -219,12 +219,6 @@ dialog .fotos.grande { grid-template-columns: repeat(auto-fill, minmax(150px, 1f
 html[data-fundo] body { background: linear-gradient(var(--nevoa), var(--nevoa)), var(--fundo-img) center / cover fixed; }
 .nav .marca-nome { font-weight: 700; font-size: 19px; letter-spacing: -.01em; white-space: nowrap; } .nav .marca img { max-width: 180px; object-fit: contain; }
 .nav .sair { font: inherit; cursor: pointer; }
-.login { min-height: 100dvh; display: grid; place-items: center; padding: 32px var(--margem); background: radial-gradient(60% 50% at 50% 0%, rgba(127, 166, 255, .16), transparent 70%); }
-.login-caixa { width: min(400px, 100%); display: grid; gap: 26px; }
-.login-caixa h1 { font-size: clamp(44px, 9vw, 64px); font-weight: 650; letter-spacing: -.035em; line-height: 1; margin: -12px 0 6px; }
-.login-sobre { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--luz); }
-.login-senha input { padding-right: 84px; } .login-senha .acao { position: absolute; right: 0; bottom: 8px; }
-.login-caixa .pilula { width: 100%; height: 52px; margin-top: 4px; } .login-esqueci { justify-self: center; text-decoration: underline; text-underline-offset: 3px; }
 .perso-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px clamp(32px, 5vw, 90px); }
 .perso-col { display: grid; gap: 26px; align-content: start; } .perso-t { font-size: 22px; font-weight: 600; letter-spacing: -.01em; padding-bottom: 12px; border-bottom: 1px solid var(--fio); }
 .perso-item { display: grid; grid-template-columns: 132px 1fr; gap: 20px; align-items: center; } .perso-item h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
@@ -237,3 +231,40 @@ html[data-fundo] body { background: linear-gradient(var(--nevoa), var(--nevoa)),
 .perso-soltar { display: grid; gap: 4px; place-items: center; padding: 34px 20px; border: 1px dashed var(--fio-forte); border-radius: 16px; cursor: pointer; text-align: center; transition: border-color .3s, background .3s; } .perso-soltar.sobre, .perso-soltar:hover { border-color: var(--luz); background: var(--veu); }
 .perso-arqs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; } .perso-arqs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; } .perso-arqs .acao { font-size: 12.5px; min-height: 26px; }
 @media (max-width: 900px) { .perso-grade { grid-template-columns: 1fr; gap: 44px; } .perso-item { grid-template-columns: 104px 1fr; } .nav .sair { font-size: 38px; } }
+
+/* entrada do site: globo ao fundo e painel de vidro */
+.entrada { position: relative; min-height: 100dvh; display: grid; grid-template-columns: 1fr minmax(360px, 440px); align-items: center; padding: 40px clamp(24px, 7vw, 120px); overflow: hidden; isolation: isolate;
+  background: radial-gradient(70% 60% at 30% 45%, rgba(59, 123, 245, .16), transparent 70%), radial-gradient(50% 50% at 100% 100%, rgba(127, 166, 255, .08), transparent 70%), #07080c; color: #f2f4f8; }
+.entrada-globo { position: absolute; inset: 0 38% 0 0; z-index: -1; } .entrada-globo canvas { display: block; touch-action: pan-y; }
+.entrada-vidro { grid-column: 2; position: relative; padding: 40px 38px 30px; border-radius: 30px; background: linear-gradient(155deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 60%); border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 30px 80px -20px rgba(0, 0, 0, .65), 0 0 0 1px rgba(127, 166, 255, .05); -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%); animation: vidro-entra .9s var(--sai) both; }
+@keyframes vidro-entra { from { opacity: 0; transform: translateY(18px) scale(.985); } }
+.entrada-logo { height: 30px; width: auto; margin-bottom: 26px; }
+.entrada-sobre { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: #9fbaff; }
+.entrada h1 { font-size: clamp(32px, 3.2vw, 42px); font-weight: 650; letter-spacing: -.035em; line-height: 1.05; margin: 8px 0 24px; }
+.entrada-abas { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 16px; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08); }
+.entrada-abas button { position: relative; z-index: 1; height: 42px; border-radius: 12px; font-weight: 600; font-size: 14.5px; text-align: center; color: rgba(242, 244, 248, .6); transition: color .3s; } .entrada-abas button.sim { color: #fff; }
+.entrada-marcador { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 12px; background: linear-gradient(180deg, rgba(127, 166, 255, .32), rgba(59, 123, 245, .2)); border: 1px solid rgba(160, 190, 255, .35); box-shadow: 0 6px 20px -6px rgba(59, 123, 245, .55); transition: transform .45s var(--sai); }
+.entrada-marcador.teste { transform: translateX(100%); }
+.entrada-ajuda { font-size: 13.5px; color: rgba(242, 244, 248, .62); margin: 14px 0 22px; min-height: 1.5em; }
+.entrada form { display: grid; gap: 16px; }
+.entrada-campo { position: relative; display: grid; gap: 7px; } .entrada-campo > span { font-size: 12.5px; color: rgba(242, 244, 248, .7); }
+.entrada-campo input { width: 100%; height: 50px; padding: 0 16px; border-radius: 14px; font-size: 16px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .13); transition: border-color .25s, background .25s, box-shadow .25s; }
+.entrada-campo input::placeholder { color: rgba(242, 244, 248, .35); }
+.entrada-campo input:focus { border-color: rgba(127, 166, 255, .8); background: rgba(255, 255, 255, .09); box-shadow: 0 0 0 4px rgba(127, 166, 255, .14); }
+.entrada-campo:has(.entrada-ver) input { padding-right: 92px; }
+.entrada-ver { position: absolute; right: 8px; bottom: 7px; height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; color: rgba(242, 244, 248, .75); } .entrada-ver:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.entrada-erro { min-height: 20px; margin: -4px 0 -6px; font-size: 13.5px; color: #ffb59a; }
+.entrada-botao { height: 52px; border-radius: 15px; font-weight: 650; font-size: 15.5px; text-align: center; color: #fff; background: linear-gradient(180deg, #3b7bf5, #0040c8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 12px 30px -10px rgba(59, 123, 245, .8); transition: transform .2s, filter .2s, opacity .2s; }
+.entrada-botao:hover { filter: brightness(1.08); } .entrada-botao:active { transform: translateY(1px); } .entrada-botao:disabled { opacity: .6; cursor: default; }
+.entrada-esqueci { display: block; width: max-content; margin: 18px auto 0; font-size: 13.5px; color: rgba(242, 244, 248, .7); text-decoration: underline; text-underline-offset: 3px; } .entrada-esqueci:hover { color: #fff; }
+.entrada-rodape { position: absolute; left: clamp(24px, 7vw, 120px); bottom: 26px; font-size: 12.5px; color: rgba(242, 244, 248, .4); letter-spacing: .04em; }
+@media (max-width: 900px) {
+  .entrada { grid-template-columns: 1fr; align-content: end; padding: 0 14px 20px; }
+  .entrada-globo { inset: 0 0 auto 0; height: max(250px, calc(100dvh - 440px)); }
+  .entrada-vidro { grid-column: 1; padding: 22px 20px 16px; border-radius: 24px; margin-top: max(200px, calc(100dvh - 520px)); }
+  .entrada h1 { font-size: 28px; } .entrada-campo input { height: 46px; } .entrada-botao { height: 48px; } .entrada-esqueci { margin-top: 12px; } .entrada-rodape { display: none; }
+  .entrada-logo { height: 24px; margin-bottom: 18px; } .entrada h1 { margin-bottom: 18px; } .entrada-ajuda { margin: 10px 0 14px; } .entrada form { gap: 12px; }
+  .entrada-rodape { left: 0; right: 0; text-align: center; bottom: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .entrada-vidro { animation: none; } }

@@ -10,7 +10,7 @@ import { orientar, textoCopy, contextoBriefing } from '../nucleo/briefing.js';
 import { SEGMENTOS, OBJETIVOS, NICHOS, nomeDe, nomeEstado, pecaDoModelo } from '../nucleo/memoria.js';
 import { prepararPaginas, desenharPagina, carregarImagem } from '../nucleo/motor.js';
 import { DaVersao } from './fluxo.js';
-import { CLIENTE } from '../config.js';
+import { marcaPropria } from '../nucleo/conta.js';
 import { identidade } from '../nucleo/identidade.js';
 
 const EXEMPLO = 'Tag: TUTORY HUB\nHeadline: cole aqui a frase principal\nApoio: o texto de apoio, com **palavra forte** se quiser\nItens:\n- primeiro tópico\n- segundo tópico\nCTA: Clique no link da bio\n\n---\n\nSepare a próxima copy com três traços';
@@ -52,7 +52,7 @@ function Abertura() {
   useEffect(() => globo(cv.current, nosDaRede(), (n) => n.abrir()) || undefined, [S.pronto, S.pecas.length, S.memoria.aprovados.length]);
   const descer = () => document.getElementById('briefing').scrollIntoView({ behavior: 'smooth' });
   return html`<section class="hero" ref=${r}><div class="palavra" aria-hidden="true">Criativo</div><canvas ref=${cv} aria-label="Globo terrestre girando, com a rede de criativos por cima: cada ponto é uma peça, cada arco uma relação real entre elas." role="img" />
-    <div class="esq"><${Titulo} tag="h1" l=${[CLIENTE ? 'Suas peças,' : 'Peças da Tutory,', 'da copy ao arquivo.']} /></div>
+    <div class="esq"><${Titulo} tag="h1" l=${[marcaPropria() ? 'Suas peças,' : 'Peças da Tutory,', 'da copy ao arquivo.']} /></div>
     <div class="dir entra"><p>Cada ponto é uma peça; cada arco, uma relação real entre elas. Arraste para girar e toque num ponto para abrir.</p><${Pilula} onClick=${descer}>Começar<//></div>
     <div class="desce"><button type="button" class="redondo" aria-label="Ir para o briefing" onClick=${descer}><${Ic} n="desce" t="22" /><${Ic} n="desce" t="22" /></button></div></section>`;
 }
@@ -67,7 +67,7 @@ function Copy({ b, poe, copies }) {
     <div class="duas">
       ${modo === 'colar' ? html`<textarea class="papel" aria-label="Copy das peças" data-lenis-prevent placeholder=${EXEMPLO} value=${b.colado} onInput=${(e) => poe({ colado: e.target.value })} spellcheck="true" lang="pt-BR" />`
       : html`<div class="blocos">${lista.map((c, i) => html`<fieldset key=${i}><legend><span>Copy ${i + 1}</span>${lista.length > 1 && html`<button type="button" class="acao" onClick=${() => { const n = lista.filter((_, j) => j !== i); setLoc(n); poe({ colado: escrever(n) }); }}><${Ic} n="lixo" t="16" />Tirar</button>`}</legend>
-        ${CAMPOS.map(([k, n]) => k === 'itens' ? html`<${Campo} rot="Itens, um por linha" area linhas="3" v=${c.itens.join('\n')} muda=${(v) => mud(i, k, v.split('\n'))} />` : html`<${Campo} rot=${n} area=${k === 'titulo' || k === 'apoio'} v=${c[k]} muda=${(v) => mud(i, k, v)} placeholder=${{ rotulo: 'Se vazio, usa o nome do produto', cta: 'Se vazio, usa o padrão do canal', etiqueta: CLIENTE ? 'Nome · Cargo' : 'Nome · Time Tutory', numero: 'Só número confirmado' }[k] || ''} />`)}</fieldset>`)}
+        ${CAMPOS.map(([k, n]) => k === 'itens' ? html`<${Campo} rot="Itens, um por linha" area linhas="3" v=${c.itens.join('\n')} muda=${(v) => mud(i, k, v.split('\n'))} />` : html`<${Campo} rot=${n} area=${k === 'titulo' || k === 'apoio'} v=${c[k]} muda=${(v) => mud(i, k, v)} placeholder=${{ rotulo: 'Se vazio, usa o nome do produto', cta: 'Se vazio, usa o padrão do canal', etiqueta: marcaPropria() ? 'Nome · Cargo' : 'Nome · Time Tutory', numero: 'Só número confirmado' }[k] || ''} />`)}</fieldset>`)}
         <button type="button" class="acao" onClick=${() => setLoc([...lista, copyVazia()])}><${Ic} n="mais" t="16" />Outra copy</button></div>`}
       <div><p class="q" style="margin-bottom:18px">${copies.length ? `${pl(copies.length, 'copy lida', 'copies lidas')}. Em carrossel, cada uma vira uma página.` : 'O que for lido aparece aqui. O texto entra como veio, nada é reescrito.'}</p>
         ${copies.map((c) => html`<div class="lida"><dl>${CAMPOS.map(([k, n]) => { const v = c[k]; if (!v || (Array.isArray(v) && !v.length)) return null; return html`<dt>${n}</dt><dd>${k === 'titulo' ? html`<${ComDestaque} t=${b.destacar && !c.numero ? destacarFinal(v) : v} />` : Array.isArray(v) ? v.map((x) => html`<div><${ComDestaque} t=${x} /></div>`) : html`<${ComDestaque} t=${v} />`}</dd>`; })}</dl></div>`)}
@@ -121,5 +121,5 @@ export function Inicio() {
         ${falta ? html`<p class="q" style="margin-bottom:16px">${falta}</p>` : !plano.copies.length ? html`<p class="q" style="margin-bottom:16px">Sem copy colada: o título será o nome da campanha, para você escrever no editor.</p>` : null}
         <div style="display:flex;align-items:center;gap:24px"><${Pilula} disabled=${!!falta || !!anda} onClick=${vai}>${anda ? 'Montando' : `Gerar ${pl(plano.pecas, 'peça', 'peças')}`}<//>${' '}<button type="button" class="acao" onClick=${() => { const a = S.rascunho; S.rascunho = null; gravar('rascunho'); dizer('Briefing limpo.', ['Desfazer', () => { S.rascunho = a; gravar('rascunho'); }]); }}>Limpar</button></div>
         <p class="sr" aria-live="polite">${anda ? `${anda[0]} de ${anda[1]}` : ''}</p>${anda && html`<div class="anda"><i style=${`width:${anda[0] / anda[1] * 100}%`} /></div>`}</div></div><//>
-    <footer class="rodape" aria-hidden="true"><b>${CLIENTE ? identidade().nome || 'Criativos' : 'Tutory'}</b></footer></main>`;
+    <footer class="rodape" aria-hidden="true"><b>${marcaPropria() ? identidade().nome || 'Criativos' : 'Tutory'}</b></footer></main>`;
 }
