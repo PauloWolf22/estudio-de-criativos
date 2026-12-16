@@ -1,0 +1,5 @@
+@font-face{font-family:Archivo;src:url(../marca/fontes/Archivo-wdth.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:Manrope;src:url(../marca/fontes/Manrope.woff2) format("woff2");font-weight:200 800;font-display:block}
+@font-face{font-family:Urbanist;src:url(../marca/fontes/Urbanist-Light.ttf);font-weight:100 450;font-display:block}
+@font-face{font-family:Urbanist;src:url(../marca/fontes/Urbanist-SemiBold.ttf);font-weight:500 600;font-display:block}
+@font-face{font-family:Urbanist;src:url(../marca/fontes/Urbanist-BoldItalic.ttf);font-weight:700 900;font-style:italic;font-display:block}
