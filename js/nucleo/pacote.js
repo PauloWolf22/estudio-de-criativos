@@ -17,20 +17,27 @@ export const esquecerChave = () => op('readwrite', (s) => s.delete('tutory')).ca
 
 async function abrirBin(K, buf) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 0, 12) }, K, new Uint8Array(buf, 12)); }
 let K = null, arquivos = {};
-const urls = new Map();
+const urls = new Map(), VAZIO = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 export const normal = (s) => { let k = String(s).replace(/^\.?\//, ''); try { k = decodeURI(k); } catch { /* já decodificado */ } return k; };
 export const temArquivo = (s) => typeof s === 'string' && !!arquivos[normal(s)];
 // endereço blob: de um arquivo do pacote (desce, abre e guarda na memória da página)
 export function urlDe(s) {
   const k = normal(s), a = arquivos[k]; if (!a) return Promise.resolve(s);
-  if (!urls.has(k)) urls.set(k, fetch('pacote/' + a[0]).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then((b) => abrirBin(K, b)).then((d) => URL.createObjectURL(new Blob([d], { type: a[1] })))
-    .catch(() => { urls.delete(k); return s; }));
+  // o GitHub Pages às vezes responde 503 por um instante: tenta de novo antes de desistir. Se desistir, a imagem fica
+  // vazia (pixel transparente, sem erro na tela) e a próxima vez que aparecer tenta outra vez.
+  if (!urls.has(k)) urls.set(k, (async () => {
+    for (const espera of [0, 700, 1800, 4000]) {
+      if (espera) await new Promise((ok) => setTimeout(ok, espera));
+      try { const r = await fetch('pacote/' + a[0]); if (!r.ok) continue; return URL.createObjectURL(new Blob([await abrirBin(K, await r.arrayBuffer())], { type: a[1] })); } catch { /* rede caiu: tenta de novo */ }
+    }
+    urls.delete(k); return VAZIO;
+  })());
   return urls.get(k);
 }
 // lê o índice; null quando não há pacote publicado ou a chave não abre (senha trocada)
 export async function abrir(chave) {
-  const r = await fetch('pacote/indice.bin', { cache: 'no-cache' }).catch(() => null); if (!r || !r.ok) return null;
+  let r = null; for (const espera of [0, 800, 2500]) { if (espera) await new Promise((ok) => setTimeout(ok, espera)); r = await fetch('pacote/indice.bin', { cache: 'no-cache' }).catch(() => null); if (r && (r.ok || r.status === 404)) break; }
+  if (!r || !r.ok) return null;
   let gz; try { gz = await abrirBin(chave, await r.arrayBuffer()); } catch { return false; }
   const base = JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   K = chave; arquivos = base.arquivos || {}; return base;
