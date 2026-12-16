@@ -143,8 +143,8 @@ function Mesa({ E, re }) {
     };
     const sobe = (e) => { if (e.code === 'Space') setEsp(false); };
     const cola = (e) => { if (digita(e.target)) return; const fs = [...(e.clipboardData.files || [])].filter((z) => z.type.startsWith('image/')); if (fs.length) { e.preventDefault(); E.imagem(fs); } else if (S.mochila && S.mochila.length) { e.preventDefault(); E.mudar((pg) => { const n = E.copias(S.mochila); pg.camadas.push(...n); E.sel = n.map((c) => c.id); }); } };
-    const sai = () => { if (E.sujo) E.gravar(); }; addEventListener('keydown', tecla); addEventListener('keyup', sobe); addEventListener('paste', cola); addEventListener('pagehide', sai);
-    return () => { el.removeEventListener('wheel', roda); removeEventListener('keydown', tecla); removeEventListener('keyup', sobe); removeEventListener('paste', cola); removeEventListener('pagehide', sai); };
+    const sai = () => { if (E.sujo) E.gravar(); }; addEventListener('keydown', tecla); addEventListener('keyup', sobe); addEventListener('paste', cola); addEventListener('pagehide', sai); const some = () => { if (document.visibilityState === 'hidden') sai(); }; document.addEventListener('visibilitychange', some);
+    return () => { el.removeEventListener('wheel', roda); removeEventListener('keydown', tecla); removeEventListener('keyup', sobe); removeEventListener('paste', cola); removeEventListener('pagehide', sai); document.removeEventListener('visibilitychange', some); };
   }, []);
   const usar = (t) => { if (t === 'imagem') { E.aba = 'fotos'; E.trocaFoto = false; } else if (t === 'estrela') { E.por(baseCam('icone', 'Ícone', { icone: 'estrela', cor: E.pag().tema === 'claro' ? PALETA.azul : PALETA.azulClaro, esp: 1.8, x: Math.round(P.w / 2 - 60), y: Math.round(P.h / 2 - 60), w: 120, h: 120 })); E.aba = 'editar'; } else { E.ferr = t; E.luz = false; if (t !== 'mover' && t !== 'borracha' && t !== 'gotas' && t !== 'pincel') E.sel = []; E.aba = 'editar'; } re(); };
   const h = E.ferr === 'mover' && !E.escreve ? pontos() : null, w = E.escreve && E.cam(E.escreve.id), [st, sd, sb, se] = F.seg;

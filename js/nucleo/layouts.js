@@ -203,7 +203,7 @@ const M = {
   },
   recorte(A) {
     const { T, F, W, H, c, f } = A; if (!f || f.tipo !== 'recorte') return M.coluna(A);
-    const L = F.seg[3], cs = fundo(A), a = assinatura(A), d = deitado(A), alto = H > 1600, [tp, qx, cx] = f.rosto;
+    const L = F.seg[3], cs = fundo(A), a = assinatura(A), d = deitado(A), alto = H > 1600, [tp, qx, cx] = f.rosto || [0.06, 0.34, 0.5]; // recorte enviado sem rosto marcado: cabeça no alto, ao centro
     // recorte que já vem cortado num lado encosta esse lado na borda direita, espelhando se preciso
     const heroi = (cxA, topoA, rostoA) => { const esp = f.corta === 'e', cxR = esp ? 1 - cx : cx; let s = rostoA / ((qx - tp) * f.h); s = Math.max(s, (H - topoA + 10) / ((1 - tp) * f.h)); const iw = f.w * s, ih = f.h * s; return cam('img', 'Pessoa recortada', 'foto', { src: f.src, foto: f.id, pessoa: f.nome, rosto: f.rosto, espelhar: esp || undefined, ajuste: 'cobrir', x: R(f.corta ? Math.max(W - iw, cxA - cxR * iw) : cxA - cxR * iw), y: R(topoA - tp * ih), w: R(iw), h: R(ih) }); };
     const dado = c.numero || (c.itens || [])[0], B = { ...A, c: { ...c, numero: '', itens: c.numero ? c.itens : (c.itens || []).slice(1) } };

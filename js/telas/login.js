@@ -16,8 +16,7 @@ export function Login() {
   const enviar = async (e) => {
     e.preventDefault(); setErro(''); setVai(true);
     try {
-      const c = await entrar(login, senha);
-      if (c.tipo !== area) { localStorage.removeItem('contaEstudio'); throw new Error(`Esse login é da área ${c.tipo === 'tutory' ? 'Tutory' : 'Teste'}. Troque a aba acima.`); }
+      await entrar(login, senha, area);
       location.hash = ''; location.reload();
     } catch (x) { setErro(x.message); setVai(false); }
   };

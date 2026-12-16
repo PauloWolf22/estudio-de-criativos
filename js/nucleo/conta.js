@@ -12,11 +12,12 @@ export const contaAtual = () => { try { const c = JSON.parse(localStorage[K] || 
 export const marcaPropria = () => CLIENTE && (contaAtual() || {}).tipo !== 'tutory';
 const limpo = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const resumo = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-export async function entrar(login, senha) {
+export async function entrar(login, senha, area) {
   if (!limpo(login)) throw new Error('Digite o seu login.');
   if (!senha) throw new Error('Digite a sua senha.');
   const h = await resumo(limpo(login) + ':' + senha), c = CONTAS.find((x) => x.h === h);
   if (!c) throw new Error('Login ou senha não conferem.');
+  if (area && c.tipo !== area) throw new Error(`Esse login é da área ${c.tipo === 'tutory' ? 'Tutory' : 'Teste'}. Troque a aba acima.`);
   // conta Tutory no site: a senha também gera a chave que abre a base criptografada (pacote.js)
   if (CLIENTE && c.tipo === 'tutory') { const p = await import('./pacote.js'); await p.guardarChave(await p.derivar(login, senha)); }
   localStorage[K] = JSON.stringify({ id: c.id, nome: c.nome, tipo: c.tipo });

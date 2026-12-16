@@ -31,7 +31,9 @@ async function pedirLocal(url, o, headers) {
 }
 async function pedir(url, o = {}) {
   let r; const headers = { 'X-Estudio': '1', ...(CLIENTE ? { 'X-Conta': (contaAtual() || {}).id || '' } : {}) };
-  try { r = local && url.startsWith('api/') ? await pedirLocal(url, o, headers) : await fetch(url, { ...o, headers }); } catch { throw new Error(CLIENTE ? 'O navegador não conseguiu gravar. Recarregue a página.' : 'O servidor local não respondeu. Confira se a janela do Estúdio continua aberta.'); }
+  // página saindo de cena (fechar, trocar de app no celular): keepalive deixa a gravação terminar mesmo assim
+  const fica = document.visibilityState === 'hidden' && typeof o.body === 'string' && o.body.length < 60000 ? { keepalive: true } : {};
+  try { r = local && url.startsWith('api/') ? await pedirLocal(url, o, headers) : await fetch(url, { ...o, ...fica, headers }); } catch { throw new Error(CLIENTE ? 'O navegador não conseguiu gravar. Recarregue a página.' : 'O servidor local não respondeu. Confira se a janela do Estúdio continua aberta.'); }
   if (!r.ok) throw new Error(await r.text() || 'Erro ' + r.status);
   return r;
 }
@@ -96,11 +98,16 @@ export async function iniciar() {
 const CHAVES = { referencias: 'refs', fotos: 'fotos', trafego: 'trafego', conselho: 'conselho', ajustes: 'ajustes', rascunho: 'rascunho', memoria: 'memoria', brand: 'brand' }, filas = {};
 const falhou = (e) => { S.erro = 'Não gravou: ' + e.message; avisar(); };
 const limparErro = () => { if (S.erro) { S.erro = ''; avisar(); } };
+const gravarDoc = (nome) => { delete filas[nome]; return pedir('api/doc/' + nome, { method: 'PUT', body: JSON.stringify(S[CHAVES[nome]]) }).then(limparErro, falhou); };
 export function gravar(nome, espera = 350) {
   clearTimeout(filas[nome]);
-  filas[nome] = setTimeout(() => pedir('api/doc/' + nome, { method: 'PUT', body: JSON.stringify(S[CHAVES[nome]]) }).then(limparErro, falhou), espera);
+  filas[nome] = setTimeout(() => gravarDoc(nome), espera);
   avisar();
 }
+// o que estava esperando para gravar vai na hora se a página some (no celular, trocar de app pode fechar a aba)
+const gravarPendentes = () => { for (const n of Object.keys(filas)) { clearTimeout(filas[n]); gravarDoc(n); } };
+addEventListener('pagehide', gravarPendentes);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') gravarPendentes(); });
 export async function gravarPeca(p) {
   p.alterada = Date.now(); const i = S.pecas.findIndex((x) => x.id === p.id); if (i < 0) S.pecas.unshift(p); else S.pecas[i] = p; avisar();
   try { await pedir('api/pecas/' + p.id, { method: 'PUT', body: JSON.stringify(p) }); limparErro(); } catch (e) { falhou(e); }
