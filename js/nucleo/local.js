@@ -55,5 +55,20 @@
   const lerArquivo = (chave) => ler('arquivos', chave);
   // todos os arquivos de uma conta, como [caminho usado nas peças, Blob]
   const arquivosDa = async (conta) => { const d = await db(), r = IDBKeyRange.bound(conta + '/', conta + '/￿'); return new Promise((ok, erro) => { const t = d.transaction('arquivos'), s = t.objectStore('arquivos'), ks = s.getAllKeys(r), vs = s.getAll(r); t.oncomplete = () => ok(ks.result.map((k, i) => ['arquivos/' + conta + '/' + encodeURIComponent(k.slice(conta.length + 1)), vs.result[i]])); t.onerror = () => erro(t.error); }); };
-  globalThis.EstudioLocal = { api, lerArquivo, arquivosDa, txt };
+  // base da conta Tutory (pacote.js): entra uma vez por pacote publicado, sem apagar nem trocar o que já foi feito aqui
+  const importar = async (conta, base) => {
+    const k = conta + '/'; if ((await ler('docs', k + '__base')) === String(base.criado)) return false;
+    for (const p of base.pecas || []) if (!(await ler('pecas', k + p.id)) && !(await ler('lixeira', k + p.id))) await por('pecas', k + p.id, p);
+    for (const [v, t] of Object.entries(base.versoes || {})) if (!(await ler('versoes', k + v))) await por('versoes', k + v, t);
+    for (const [n, val] of Object.entries(base.docs || {})) {
+      if (val == null) continue;
+      const t = await ler('docs', k + n); let a = null; try { a = t ? JSON.parse(t) : null; } catch { /* doc estragado: troca pela base */ }
+      let novo = val;
+      if (Array.isArray(a) && Array.isArray(val)) { const ids = new Set(a.map((x) => x && x.id)); novo = [...a, ...val.filter((x) => x && !ids.has(x.id))]; }
+      else if (a && typeof a === 'object' && typeof val === 'object') { novo = { ...val, ...a }; if ('contador' in val) novo.contador = Math.max(+a.contador || 0, +val.contador || 0); }
+      await por('docs', k + n, JSON.stringify(novo));
+    }
+    await por('docs', k + '__base', String(base.criado)); return true;
+  };
+  globalThis.EstudioLocal = { api, lerArquivo, arquivosDa, txt, importar };
 })();

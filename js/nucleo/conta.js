@@ -17,8 +17,14 @@ export async function entrar(login, senha) {
   if (!senha) throw new Error('Digite a sua senha.');
   const h = await resumo(limpo(login) + ':' + senha), c = CONTAS.find((x) => x.h === h);
   if (!c) throw new Error('Login ou senha não conferem.');
+  // conta Tutory no site: a senha também gera a chave que abre a base criptografada (pacote.js)
+  if (CLIENTE && c.tipo === 'tutory') { const p = await import('./pacote.js'); await p.guardarChave(await p.derivar(login, senha)); }
   localStorage[K] = JSON.stringify({ id: c.id, nome: c.nome, tipo: c.tipo });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   return c;
 }
-export function sair() { delete localStorage[K]; location.hash = ''; location.reload(); }
+export async function sair() {
+  delete localStorage[K];
+  if (CLIENTE) { try { await (await import('./pacote.js')).esquecerChave(); } catch { /* sem chave guardada */ } }
+  location.hash = ''; location.reload();
+}

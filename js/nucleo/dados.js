@@ -3,7 +3,7 @@ import { useState, useEffect } from '../lib/preact-htm.js';
 import { carregarImagem } from './motor.js';
 import { FOTOS, MODELOS_CASA } from './marca.js';
 import { CLIENTE } from '../config.js';
-import { contaAtual, marcaPropria } from './conta.js';
+import { contaAtual, marcaPropria, sair } from './conta.js';
 import { definirIdentidade } from './identidade.js';
 
 export const S = {
@@ -35,7 +35,7 @@ async function pedir(url, o = {}) {
   if (!r.ok) throw new Error(await r.text() || 'Erro ' + r.status);
   return r;
 }
-async function ligarFonte(nome, src) { const ff = new FontFace(nome, `url("${resolver(src)}")`); document.fonts.add(await ff.load()); }
+async function ligarFonte(nome, src, o) { const u = pacote && pacote.temArquivo(src) ? await pacote.urlDe(src) : resolver(src); const ff = new FontFace(nome, `url("${u}")`, o); document.fonts.add(await ff.load()); }
 
 // situações da primeira versão do estúdio. "Aprovada" sem registro de quem aprovou volta para a fila de aprovação
 const ANTIGO = { rascunho: 'criacao', exportada: 'criacao', noar: 'criacao', aprovada: 'aprovacao' };
@@ -45,8 +45,39 @@ async function prepararLocal() {
   if (!window.indexedDB) throw new Error('Este navegador não guarda dados. Abra o link no Chrome ou no Safari.');
   await import('./local.js'); local = globalThis.EstudioLocal;
   for (const [src, b] of await local.arquivosDa((contaAtual() || {}).id)) mapa.set(src, URL.createObjectURL(b));
+  if ((contaAtual() || {}).tipo === 'tutory') await abrirBase();
+  // a imagem pega o endereço blob: na hora; as do pacote descem e só então entram (o onload espera por elas)
   const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
-  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) { d.set.call(this, resolver(v)); } });
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) {
+    if (typeof v === 'string' && v.startsWith('/marca/')) v = v.slice(1); // peças do PC guardam /marca/...; o site mora numa subpasta
+    this.__alvo = v; const r = resolver(v);
+    if (r === v && pacote && pacote.temArquivo(v)) { requestAnimationFrame(() => pedirQuandoVisivel(this, v, d.set)); return; }
+    d.set.call(this, r);
+  } });
+}
+// imagem na página desce quando chega perto da tela (no celular, uma lista de 400 peças não baixa tudo de uma vez);
+// imagem fora da página (desenho no canvas, exportação) desce na hora
+let olho = null;
+function pedirQuandoVisivel(img, v, set) {
+  const vai = () => pacote.urlDe(v).then((u) => { if (img.__alvo === v) set.call(img, u); });
+  if (!img.isConnected || !window.IntersectionObserver) { vai(); return; }
+  olho = olho || new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { olho.unobserve(e.target); e.target.__vai && e.target.__vai(); } }), { rootMargin: '800px' });
+  img.__vai = vai; olho.observe(img);
+}
+// conta Tutory: abre a base do estúdio do PC (peças, versões, fotos, referências, acervo e Gilroy), criptografada em pacote/
+let pacote = null;
+async function abrirBase() {
+  const pk = await import('./pacote.js'), K = await pk.lerChave();
+  if (!K) { await sair(); return new Promise(() => {}); } // entrou antes da base existir: pede a senha de novo
+  const base = await pk.abrir(K);
+  if (base === false) { await sair(); return new Promise(() => {}); }
+  if (!base) return;
+  pacote = pk; await local.importar('tutory', base);
+  const [ac, br, mc] = await Promise.all([import('./acervo.js'), import('./brand.js'), import('./marca.js')]);
+  const troca = (a, b) => { if (Array.isArray(a) && Array.isArray(b)) a.splice(0, a.length, ...b); };
+  troca(ac.FOTOS, base.acervo.FOTOS); troca(ac.MODELOS_CASA, base.acervo.MODELOS_CASA); troca(br.ORIGENS, base.acervo.ORIGENS);
+  if (!mc.FONTES_CASA.includes('Gilroy')) mc.FONTES_CASA.splice(1, 0, 'Gilroy');
+  await Promise.all([['Gilroy-Light.otf', '100 500'], ['Gilroy-ExtraBold.otf', '600 900']].map(([a, w]) => ligarFonte('Gilroy', 'marca/fontes/' + a, { weight: w, display: 'block' }).catch(() => {})));
 }
 export async function iniciar() {
   try {
