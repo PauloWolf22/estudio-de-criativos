@@ -1,8 +1,8 @@
 // Casca do Estúdio: rotas, navegação e rolagem suave.
 import { html, render, useState, useEffect, useRef } from './lib/preact-htm.js';
 import Lenis from './lib/lenis.mjs';
-import { iniciar, useEstado, S, gravar } from './nucleo/dados.js';
-import { Avisos, Ic } from './ui.js';
+import { iniciar, useEstado, S, gravar, navegadorDeApp } from './nucleo/dados.js';
+import { Avisos, Ic, dizer } from './ui.js';
 import { poeira } from './poeira.js';
 import { Inicio } from './telas/inicio.js';
 import { Pecas } from './telas/pecas.js';
@@ -64,4 +64,4 @@ function App() {
 }
 render(html`<${App} />`, document.getElementById('app'));
 poeira();
-if (!CLIENTE || contaAtual()) iniciar().then(() => { aplicarTema(S.ajustes.tema || 'escuro'); if (marcaPropria()) aplicarAparencia(S.ajustes.marca); });
+if (!CLIENTE || contaAtual()) iniciar().then(() => { aplicarTema(S.ajustes.tema || 'escuro'); if (marcaPropria()) aplicarAparencia(S.ajustes.marca); if (CLIENTE && navegadorDeApp()) dizer('Você abriu o estúdio dentro de um app. Para enviar imagens e não perder o que fizer, abra o link no Safari ou no Chrome.', null, 12000); });

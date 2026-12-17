@@ -44,7 +44,8 @@
       const nome = id.replace(/[^\p{L}\p{N}._ -]/gu, '_'), ext = (nome.match(/\.\w+$/) || [''])[0].toLowerCase();
       if (!TIPOS[ext]) return txt(415, 'Formato nao aceito');
       const final = nome.slice(0, -ext.length).slice(0, 60) + '_' + Date.now().toString(36) + ext;
-      await por('arquivos', k + final, new Blob([await req.arrayBuffer()], { type: TIPOS[ext] }));
+      // guarda os bytes, não um Blob: o Safari do iPhone e o navegador de dentro do WhatsApp recusam Blob no IndexedDB
+      await por('arquivos', k + final, { t: TIPOS[ext], d: await req.arrayBuffer() });
       return txt(200, 'arquivos/' + conta + '/' + encodeURIComponent(final));
     }
     if (rota === 'claude') return txt(200, 'nao');
@@ -52,9 +53,10 @@
     if (rota === 'saida' || rota === 'abrirsaida') return txt(501, 'No site, use Baixar para salvar os arquivos.');
     return txt(404, 'Rota');
   }
-  const lerArquivo = (chave) => ler('arquivos', chave);
+  const blobDe = (v) => (v instanceof Blob ? v : v && v.d ? new Blob([v.d], { type: v.t }) : null);
+  const lerArquivo = async (chave) => blobDe(await ler('arquivos', chave));
   // todos os arquivos de uma conta, como [caminho usado nas peças, Blob]
-  const arquivosDa = async (conta) => { const d = await db(), r = IDBKeyRange.bound(conta + '/', conta + '/￿'); return new Promise((ok, erro) => { const t = d.transaction('arquivos'), s = t.objectStore('arquivos'), ks = s.getAllKeys(r), vs = s.getAll(r); t.oncomplete = () => ok(ks.result.map((k, i) => ['arquivos/' + conta + '/' + encodeURIComponent(k.slice(conta.length + 1)), vs.result[i]])); t.onerror = () => erro(t.error); }); };
+  const arquivosDa = async (conta) => { const d = await db(), r = IDBKeyRange.bound(conta + '/', conta + '/￿'); return new Promise((ok, erro) => { const t = d.transaction('arquivos'), s = t.objectStore('arquivos'), ks = s.getAllKeys(r), vs = s.getAll(r); t.oncomplete = () => ok(ks.result.map((k, i) => ['arquivos/' + conta + '/' + encodeURIComponent(k.slice(conta.length + 1)), blobDe(vs.result[i])]).filter((x) => x[1])); t.onerror = () => erro(t.error); }); };
   // base da conta Tutory (pacote.js): entra uma vez por pacote publicado, sem apagar nem trocar o que já foi feito aqui
   const importar = async (conta, base) => {
     const k = conta + '/'; if ((await ler('docs', k + '__base')) === String(base.criado)) return false;

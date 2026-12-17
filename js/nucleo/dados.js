@@ -29,11 +29,19 @@ async function pedirLocal(url, o, headers) {
   if (r.ok && /^api\/arquivos\//.test(url) && o.method === 'PUT') { const src = await r.clone().text(), b = await local.lerArquivo((contaAtual() || {}).id + '/' + decodeURIComponent(src.split('/').pop())); if (b) mapa.set(src, URL.createObjectURL(b)); }
   return r;
 }
+// navegador de dentro de app (Instagram, Facebook, WhatsApp no Android, webview do iPhone): guarda pouco ou nada
+export const navegadorDeApp = () => { const u = navigator.userAgent; return /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(u) || (/iPhone|iPad/.test(u) && !/Safari/.test(u)); };
+function erroDoNavegador(e) {
+  const n = (e && e.name) || '';
+  if (n === 'QuotaExceededError') return 'Acabou o espaço deste navegador. Esvazie a lixeira ou apague imagens que não usa mais.';
+  if (navegadorDeApp()) return 'Este navegador de dentro do app não grava arquivos. Abra o link no Safari ou no Chrome.';
+  return `O navegador não conseguiu gravar${n ? ' (' + n + ')' : ''}. Recarregue a página e tente de novo.`;
+}
 async function pedir(url, o = {}) {
   let r; const headers = { 'X-Estudio': '1', ...(CLIENTE ? { 'X-Conta': (contaAtual() || {}).id || '' } : {}) };
   // página saindo de cena (fechar, trocar de app no celular): keepalive deixa a gravação terminar mesmo assim
   const fica = document.visibilityState === 'hidden' && typeof o.body === 'string' && o.body.length < 60000 ? { keepalive: true } : {};
-  try { r = local && url.startsWith('api/') ? await pedirLocal(url, o, headers) : await fetch(url, { ...o, ...fica, headers }); } catch { throw new Error(CLIENTE ? 'O navegador não conseguiu gravar. Recarregue a página.' : 'O servidor local não respondeu. Confira se a janela do Estúdio continua aberta.'); }
+  try { r = local && url.startsWith('api/') ? await pedirLocal(url, o, headers) : await fetch(url, { ...o, ...fica, headers }); } catch (e) { throw new Error(CLIENTE ? erroDoNavegador(e) : 'O servidor local não respondeu. Confira se a janela do Estúdio continua aberta.'); }
   if (!r.ok) throw new Error(await r.text() || 'Erro ' + r.status);
   return r;
 }
