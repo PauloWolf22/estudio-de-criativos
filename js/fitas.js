@@ -30,7 +30,7 @@ export function fitas(cv, op = {}) {
   const U = (n) => gl.getUniformLocation(pr, n), ur = U('r'), ut = U('t'), uo = U('tom'), uc = U("canal"), ul = U("claro"), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let morto = false, q = 0, ult = 0, tom = 0, alvo = 0, W = 0, claro = +op.claro || 0, parado = false;
   const desenha = (t) => { gl.uniform2f(ur, cv.width, cv.height); gl.uniform1f(ut, calmo ? 4 : 4 + t / 1000); gl.uniform1f(uo, tom); gl.uniform1f(ul, claro); gl.uniform1f(uc, Math.max(16, Math.round(W / 24))); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-  const ciclo = (t) => { q = 0; if (morto || parado) return; if (t - ult > (op.passo || 32)) { ult = t; tom = calmo ? alvo : tom + (alvo - tom) * 0.06; desenha(t); } if (!calmo) pede(); };
+  const ciclo = (t) => { q = 0; if (morto || parado) return; if (t - ult > (op.passo || 32) && !document.documentElement.classList.contains('rolando')) { ult = t; tom = calmo ? alvo : tom + (alvo - tom) * 0.06; desenha(t); } if (!calmo) pede(); };
   const pede = () => { if (!q && !morto && !parado) q = requestAnimationFrame(ciclo); };
   const o = new ResizeObserver(() => { const b = cv.parentElement.getBoundingClientRect(); if (!b.width) return; W = b.width; const e = Math.min(1, (op.largura || 1100) / b.width); cv.width = Math.round(b.width * e); cv.height = Math.round(b.height * e); gl.viewport(0, 0, cv.width, cv.height); ult = 0; desenha(performance.now()); pede(); }); o.observe(cv.parentElement);
   return { claro: (v) => { claro = +v; desenha(performance.now()); }, parar: (v) => { parado = v; if (!v) pede(); }, tom: (v) => { alvo = v; ult = 0; pede(); }, fim: () => { morto = true; cancelAnimationFrame(q); o.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); } };

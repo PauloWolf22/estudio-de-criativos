@@ -103,7 +103,7 @@ export function Relevo() {
       }
       x.lineWidth = 1; x.globalAlpha = 0.16; x.stroke(fino); x.lineWidth = 1.3; x.globalAlpha = 0.36; x.stroke(forte);
     };
-    const laco = (t) => { if (!vivo) return; q = requestAnimationFrame(laco); if (t - ult < 40) return; ult = t; desenha(t); }, muda = () => { mede(); desenha(performance.now()); };
+    const laco = (t) => { if (!vivo) return; q = requestAnimationFrame(laco); if (t - ult < 50 || document.documentElement.classList.contains('rolando')) return; ult = t; desenha(t); }, muda = () => { mede(); desenha(performance.now()); };
     muda(); addEventListener('resize', muda); if (!calmo()) q = requestAnimationFrame(laco); return () => { vivo = false; cancelAnimationFrame(q); removeEventListener('resize', muda); };
   }, []);
   return html`<canvas class="relevo" ref=${r} aria-hidden="true" />`;

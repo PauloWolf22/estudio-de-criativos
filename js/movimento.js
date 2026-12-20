@@ -10,7 +10,7 @@ export function fundo() {
   const h = document.documentElement, f = fitas(cv, { claro: h.dataset.tema === 'claro' ? 2 : 0, largura: 760, passo: 50 });
   const r = document.createElement('div'); r.className = 'brilho-rola'; r.setAttribute('aria-hidden', 'true'); document.body.prepend(r);
   let q = 0; const rola = () => { q = 0; const m = h.scrollHeight - innerHeight; r.style.setProperty('--rola', m > 40 ? Math.min(1, scrollY / m).toFixed(3) : 0); }, pede = () => { q = q || requestAnimationFrame(rola); };
-  addEventListener('scroll', pede, { passive: true }); addEventListener('resize', pede); addEventListener('hashchange', pede);
+  addEventListener('scroll', pede, { passive: true }); let fimRola = 0; addEventListener('scroll', () => { if (!fimRola) h.classList.add('rolando'); clearTimeout(fimRola); fimRola = setTimeout(() => { fimRola = 0; h.classList.remove('rolando'); }, 180); }, { passive: true }); addEventListener('resize', pede); addEventListener('hashchange', pede);
   if (f) { new MutationObserver(() => f.claro(h.dataset.tema === 'claro' ? 2 : 0)).observe(h, { attributes: true, attributeFilter: ['data-tema'] }); const ve = () => f.parar(/^#\/peca\//.test(location.hash)); addEventListener('hashchange', ve); ve(); }
   // a luz dos botões e cartões acompanha o cursor
   addEventListener('pointermove', (e) => { const a = e.target.closest && e.target.closest(LUZ); if (!a) return; const b = a.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, s = a.style; s.setProperty('--mx', x + 'px'); s.setProperty('--my', y + 'px'); s.setProperty('--fx', ((x / b.width - 0.5) * 2).toFixed(2)); s.setProperty('--fy', ((y / b.height - 0.5) * 2).toFixed(2)); }, { passive: true });

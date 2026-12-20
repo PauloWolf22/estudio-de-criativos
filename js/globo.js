@@ -9,8 +9,9 @@ function norm(v) { const l = Math.hypot(...v); return v.map((x) => x / l); }
 let MAPA = null;
 export const carregarMapa = () => MAPA || (MAPA = (async () => {
   const m = { w: 2048, h: 1024, terra: null };
-  try { const r = await fetch('marca/terra.json'); if (r.ok) m.terra = rasterizar(await r.json(), m.w, m.h); } catch { /* sem mapa: só oceano */ }
-  m.nuvem = ruidoEsfera(1024, 512, 4.6, 6, 11, 2.4); m.relevo = ruidoEsfera(1024, 512, 7, 4, 29); return m;
+  const ruido = ruidos(); // nuvens e relevo em segundo plano, enquanto os continentes chegam
+  try { const r = await fetch('marca/terra.json'); if (r.ok) m.tela = rasterizar(await r.json(), m.w, m.h); } catch { /* sem mapa: só oceano */ }
+  [m.nuvem, m.relevo] = await ruido; return m;
 })());
 function rasterizar(topo, w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }), T = topo.transform;
@@ -20,8 +21,11 @@ function rasterizar(topo, w, h) {
   for (const g of gs) for (const pol of g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []) {
     x.beginPath(); for (const r of pol) anel(r).forEach(([lo, la], k) => x[k ? 'lineTo' : 'moveTo']((lo + 180) / 360 * w, (90 - la) / 180 * h)); x.fill('evenodd');
   }
-  const d = x.getImageData(0, 0, w, h).data, t = new Uint8Array(w * h); for (let i = 0; i < t.length; i++) t[i] = d[i * 4 + 3]; return t;
+  return c;
 }
+// só para quem não tem placa de vídeo: os continentes como lista de pontos
+const pontosTerra = (m) => { if (m.terra || !m.tela) return m.terra; const d = m.tela.getContext('2d').getImageData(0, 0, m.w, m.h).data, t = new Uint8Array(m.w * m.h); for (let i = 0; i < t.length; i++) t[i] = d[i * 4 + 3]; return (m.terra = t); };
+
 function ruidoEsfera(w, h, esc, oit, sem, ey = 1) {
   const hs = (i, j, k) => { let n = (i * 374761393 + j * 668265263 + k * 2147483647 + sem * 974711) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   const suave = (t) => t * t * (3 - 2 * t), r3 = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = suave(x - i), v = suave(y - j), q = suave(z - k), L = (a, b, t) => a + (b - a) * t;
@@ -29,6 +33,46 @@ function ruidoEsfera(w, h, esc, oit, sem, ey = 1) {
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) { const la = (0.5 - (y + 0.5) / h) * Math.PI, cl = Math.cos(la), sl = Math.sin(la); for (let x = 0; x < w; x++) { const lo = (x + 0.5) / w * TAU, px = cl * Math.sin(lo) * esc, py = sl * esc * ey, pz = cl * Math.cos(lo) * esc; let s = 0, a = 0.5, f = 1; for (let o = 0; o < oit; o++) { s += r3(px * f + 31, py * f + 17, pz * f + 7) * a; a *= 0.5; f *= 2.03; } out[y * w + x] = Math.min(255, s * 255 / (1 - 0.5 ** oit)); } }
   return out;
+}
+// nuvens e relevo são contas longas: rodam fora da página, para ela não travar ao abrir
+function ruidos() {
+  const pede = [[1024, 512, 4.6, 6, 11, 2.4], [1024, 512, 7, 4, 29]], aqui = () => pede.map((a) => ruidoEsfera(...a));
+  return new Promise((ok) => {
+    try {
+      const u = URL.createObjectURL(new Blob([`const TAU=Math.PI*2;${ruidoEsfera};onmessage=(e)=>postMessage(e.data.map((a)=>ruidoEsfera(...a)))`], { type: 'text/javascript' })), w = new Worker(u), fim = (v) => { w.terminate(); URL.revokeObjectURL(u); ok(v); };
+      w.onmessage = (e) => fim(e.data); w.onerror = () => fim(aqui()); w.postMessage(pede);
+    } catch { ok(aqui()); }
+  });
+}
+
+// a mesma Terra desenhada pela placa de vídeo: o processador fica livre para a página
+const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const FS = `precision highp float;uniform float S,g0,tem;uniform sampler2D ter,nuv,rel;const float PI=3.14159265;
+const vec3 L=vec3(${LUZ.map((v) => v.toFixed(6))}),M=vec3(${MEIO.map((v) => v.toFixed(6))});
+void main(){
+  float k=S*.5;vec2 n=(gl_FragCoord.xy-k)/k;float d2=dot(n,n),cob=clamp((1.-sqrt(d2))*k+.5,0.,1.);if(cob<=0.){gl_FragColor=vec4(0.);return;}
+  float nz=sqrt(max(0.,1.-d2)),y2=n.y*${Math.cos(INCL).toFixed(6)}+nz*${Math.sin(INCL).toFixed(6)},z2=-n.y*${Math.sin(INCL).toFixed(6)}+nz*${Math.cos(INCL).toFixed(6)};
+  vec3 N=vec3(n,nz);float dif=dot(N,L),e=pow(max(0.,dot(N,M)),60.),aro=pow(1.-nz,2.4),la=asin(clamp(y2,-1.,1.)),lo=atan(n.x,z2)/(2.*PI),v=clamp(.5-la/PI,.001,.999),u=fract(lo+g0),un=fract(lo+g0*1.06+.31);
+  float luz=max(0.,dif),noite=clamp(-dif*3.+.25,0.,1.),t=tem>1.5?texture2D(ter,vec2(u,v)).a:0.,rv=tem>.5?texture2D(rel,vec2(u,v)).r:.5,cn=tem>.5?(texture2D(nuv,vec2(un,v)).r-.6)*2.6:0.;cn=min(1.,cn*cn);
+  float l=.07+.93*luz,ag=1.-t,rl=.55+rv*.75;
+  vec3 c=vec3(1.+8.*l,5.+30.*l,20.+92.*l)*ag;
+  c+=t*(vec3(70.+120.*rv,104.+112.*rv,170.+70.*rv)*l*rl+vec3(16.,26.,52.)*noite);
+  c+=e*ag*210.*vec3(.72,.86,1.);
+  if(tem<1.5){float a1=abs(fract(la*12./PI)-.5),a2=abs(fract(u*24.)-.5);if(a1>.484||a2>.484)c+=vec3(6.*l+2.,12.*l+3.,24.*l+6.);}
+  c=mix(c,vec3(226.,234.,250.),cn*(.08+.92*luz)*.6);
+  c+=vec3(59.,123.,245.)*aro*(.3+.7*luz)*1.1;
+  gl_FragColor=vec4(clamp(c/255.,0.,1.)*cob,cob);}`;
+function terraGL() {
+  const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return null;
+  const faz = (q, s) => { const o = gl.createShader(q); gl.shaderSource(o, s); gl.compileShader(o); return o; }, pr = gl.createProgram(), solta = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
+  const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); if (!hp || !hp.precision) { solta(); return null; }
+  gl.attachShader(pr, faz(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, faz(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn('Globo: sem placa de vídeo', gl.getShaderInfoLog(gl.getAttachedShaders(pr)[1])); solta(); return null; }
+  gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(pr, n), us = U('S'), ug = U('g0'), ut = U('tem'); ['ter', 'nuv', 'rel'].forEach((n, i) => gl.uniform1i(U(n), i)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); let tem = 0;
+  const textura = (i, sobe) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); sobe(); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); };
+  return { cv, vivo: () => !gl.isContextLost(), fim: solta,
+    mapa: (m) => { if (m.tela) textura(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gl.ALPHA, gl.UNSIGNED_BYTE, m.tela)); [m.nuvem, m.relevo].forEach((d, i) => textura(i + 1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1024, 512, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, d))); tem = m.tela ? 2 : 1; },
+    desenha: (S, giro) => { if (cv.width !== S) { cv.width = cv.height = S; gl.viewport(0, 0, S, S); } gl.uniform1f(us, S); gl.uniform1f(ug, giro % 100); gl.uniform1f(ut, tem); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
 }
 
 // `medida(W, H)` (opcional) devolve [raio, centro x, centro y] para quem quer o globo em outro lugar.
@@ -38,7 +82,7 @@ const ABRACO = { largura: 2.26, fresta: 0.035, abre: 0.3, tras: 0.22, frente: 0.
 export function globo(cv, nos, aoTocar, medida, abraco, forca = 1) {
   const x = cv.getContext('2d'), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, of = document.createElement('canvas'), ox = of.getContext('2d');
   let W = 0, H = 0, D = 1, R = 0, CX = 0, CY = 0, morto = false, visivel = true, quadro = 0, t0 = 0, tTerra = 0, rato = null, px = 0, py = 0, alvo = null, surge = calmo ? 1 : 0, claro = false;
-  let giro = 0.36, vel = 0, arrasto = null, mapa = null, P = null, img = null, N = [], L = [], simb = null, metades = null;
+  let giro = 0.36, vel = 0, arrasto = null, mapa = null, P = null, img = null, N = [], L = [], simb = null, metades = null, placa = terraGL(), lado = 64, ult = 0;
   const ci = Math.cos(INCL), si = Math.sin(INCL), tema = () => { claro = document.documentElement.dataset.tema === 'claro'; };
 
   // pontos do globo: espiral de ouro entre as latitudes habitadas; as ligações saem das relações reais entre as peças
@@ -52,7 +96,7 @@ export function globo(cv, nos, aoTocar, medida, abraco, forca = 1) {
   };
   // o que não muda enquanto a Terra gira: latitude, longitude, luz e borda de cada pixel do disco
   const preparar = () => {
-    const S = Math.max(64, Math.round(Math.min(2 * R * D, 860))), k = S / 2; of.width = of.height = S; img = ox.createImageData(S, S);
+    const S = lado = Math.max(64, Math.round(Math.min(2 * R * D, 860))), k = S / 2; if (placa) return; of.width = of.height = S; img = ox.createImageData(S, S);
     const id = [], la = [], lo = [], dif = [], esp = [], aro = [], cob = [];
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
       const nx = (i + 0.5 - k) / k, ny = -(j + 0.5 - k) / k, d2 = nx * nx + ny * ny, a = Math.min(1, Math.max(0, (1 - Math.sqrt(d2)) * k + 0.5)); if (a <= 0) continue;
@@ -64,7 +108,8 @@ export function globo(cv, nos, aoTocar, medida, abraco, forca = 1) {
   };
   const linhas = () => { const n = P.la.length, vt = new Int32Array(n), vn = new Int32Array(n), vr = new Int32Array(n); for (let q = 0; q < n; q++) { const f = 0.5 - P.la[q] / Math.PI; vt[q] = Math.min(mapa.h - 1, f * mapa.h | 0) * mapa.w; vn[q] = Math.min(511, f * 512 | 0) * 1024; vr[q] = Math.min(511, f * 512 | 0) * 1024; } P.vt = vt; P.vn = vn; P.vr = vr; };
   const terra = () => {
-    const d = img.data, n = P.la.length, ter = mapa && mapa.terra, nuv = mapa && mapa.nuvem, rel = mapa && mapa.relevo, g0 = giro, gn = giro * 1.06 + 0.31, grade = !ter;
+    if (placa) { if (placa.vivo()) { placa.desenha(lado, giro); return; } placa = null; preparar(); } // a placa de vídeo caiu: segue pelo processador
+    const d = img.data, n = P.la.length, ter = mapa && pontosTerra(mapa), nuv = mapa && mapa.nuvem, rel = mapa && mapa.relevo, g0 = giro, gn = giro * 1.06 + 0.31, grade = !ter;
     for (let q = 0; q < n; q++) {
       let u = P.lo[q] + g0; u -= Math.floor(u); const dif = P.dif[q], luz = Math.max(0, dif), noite = Math.min(1, Math.max(0, -dif * 3 + 0.25));
       const t = ter ? ter[P.vt[q] + (u * mapa.w | 0)] / 255 : 0, rv = rel ? rel[P.vr[q] + (u * 1024 | 0)] / 255 : 0.5; let un = P.lo[q] + gn; un -= Math.floor(un);
@@ -102,17 +147,17 @@ export function globo(cv, nos, aoTocar, medida, abraco, forca = 1) {
     const cel = W < 900; R = cel ? Math.min(W * 0.4, H * 0.24) : Math.min(W * 0.225, H * 0.325); /* folga para o cérebro em volta: 1,13 raio para os lados e 1,29 para cima e para baixo */ CX = W / 2; CY = cel ? H * 0.63 : H * 0.53; if (medida) [R, CX, CY] = medida(W, H); montar(); preparar(); abracar(); tTerra = 0; pede();
   };
   const pinta = (t) => {
-    quadro = 0; if (morto || !visivel) return; const dt = Math.min(50, t - t0 || 16); t0 = t; surge = Math.min(1, surge + dt / 1600);
+    quadro = 0; if (morto || !visivel) return; if (t - ult < 12 && !calmo) { pede(); return; } ult = t; const dt = Math.min(50, t - t0 || 16); t0 = t; surge = Math.min(1, surge + dt / 1600);
     if (!arrasto) { if (!calmo) giro += dt / 150000; giro += vel; vel *= 0.94; if (Math.abs(vel) < 1e-6) vel = 0; }
     const mx = rato ? (rato.x / W - 0.5) * 2 : 0, my = rato ? (rato.y / H - 0.5) * 2 : 0; if (!calmo) { px += (-mx - px) * 0.04; py += (-my - py) * 0.04; }
-    if (t - tTerra > 48 || calmo) { terra(); tTerra = t; }
+    if (t - tTerra > (placa ? 30 : 64) || calmo) { terra(); tTerra = t; }
     x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, H); x.globalAlpha = surge;
     const cx = CX + px * 14, cy = CY + py * 10, azul = claro ? '0,64,200' : '127,166,255';
     // atmosfera por fora do disco
     const at = x.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.28); at.addColorStop(0, `rgba(59,123,245,${claro ? 0.34 : 0.42})`); at.addColorStop(0.35, `rgba(59,123,245,${claro ? 0.12 : 0.14})`); at.addColorStop(1, 'rgba(59,123,245,0)');
     x.fillStyle = at; x.beginPath(); x.arc(cx, cy, R * 1.28, 0, TAU); x.fill();
     if (metades) desenhaAbraco(metades.tras, cx, cy, ABRACO.tras * forca);
-    x.imageSmoothingQuality = 'high'; x.drawImage(of, cx - R, cy - R, R * 2, R * 2);
+    x.imageSmoothingQuality = 'high'; x.drawImage(placa ? placa.cv : of, cx - R, cy - R, R * 2, R * 2);
     if (metades) { x.save(); x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.clip(); desenhaAbraco(metades.frente, cx, cy, ABRACO.frente * forca); x.restore(); }
     // a rede por cima: o ponto atrás da Terra some, o arco sobe da superfície
     for (const n of N) { const [X, Y, z] = proj(n.v, 1.005); n.X = X; n.Y = Y; n.z = z; const k0 = n.cartao, dentro = rato && k0 && rato.x > k0[0] - 8 && rato.x < k0[0] + k0[2] + 8 && rato.y > k0[1] - 8 && rato.y < k0[1] + k0[3] + 40; n.cartao = null; const q = rato && z > 0.05 ? (dentro ? 1 : Math.max(0, 1 - Math.hypot(rato.x - X, rato.y - Y) / 175)) : 0; n.luz += (q - n.luz) * (calmo ? 1 : 0.12); }
@@ -160,6 +205,6 @@ export function globo(cv, nos, aoTocar, medida, abraco, forca = 1) {
   const o = new ResizeObserver(medir), io = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; pede(); }), mo = new MutationObserver(() => { tema(); pede(); });
   o.observe(cv.parentElement); io.observe(cv); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] }); tema(); medir();
   if (abraco) { const i = new Image(); i.onload = () => { if (morto) return; simb = i; abracar(); pede(); }; i.src = abraco; }
-  carregarMapa().then((m) => { if (morto) return; mapa = m; if (P) linhas(); tTerra = 0; pede(); });
-  return () => { morto = true; cancelAnimationFrame(quadro); o.disconnect(); io.disconnect(); mo.disconnect(); };
+  carregarMapa().then((m) => { if (morto) return; mapa = m; if (placa) placa.mapa(m); if (P) linhas(); tTerra = 0; pede(); });
+  return () => { morto = true; cancelAnimationFrame(quadro); if (placa) placa.fim(); o.disconnect(); io.disconnect(); mo.disconnect(); };
 }
