@@ -8,7 +8,7 @@ import { fitas } from '../fitas.js';
 
 // pontos só para desenhar a rede: sem imagem, sem nome, ligados por grupos para os arcos aparecerem
 const REDE = Array.from({ length: 26 }, (_, i) => ({ pecaId: 'n' + i, tipo: i % 5 === 0 ? 'aprovado' : 'peca', nome: '', sub: '', prop: 1, rel: ['a' + (i % 4), 'b' + (i % 3), 'c' + (i % 7)], origem: [] }));
-const AREAS = [['tutory', 'Tutory', 'Estúdio da casa, com a marca Tutory.'], ['teste', 'Teste', 'Estúdio zerado para testar com outra marca.']];
+const AREAS = [['tutory', 'Tutory', 'Aqui a sua criatividade não tem fronteiras'], ['teste', 'Teste', 'Estúdio zerado para testar com outra marca.']];
 const ICONE = {
   login: html`<circle cx="12" cy="8" r="3.6" /><path d="M4.8 20c.7-3.9 3.5-6 7.2-6s6.5 2.1 7.2 6" />`,
   senha: html`<rect x="5" y="10.5" width="14" height="9.5" rx="2.4" /><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7" />`,
@@ -48,7 +48,7 @@ export function Login() {
     <div class="entrada-globo"><canvas ref=${cv} role="img" aria-label="Globo terrestre girando com uma rede de conexões" /></div>
     <section class="entrada-vidro" ref=${vidro} aria-labelledby="entrada-t">
       <img class="entrada-logo" src="marca/logos/tutory_branca.png" alt="Tutory" />
-      <h1 id="entrada-t">Entre no estúdio</h1>
+      <h1 id="entrada-t">Entre no universo Tutory</h1>
       <p class="entrada-ajuda">${info[2]}</p>
       <div class="entrada-abas" role="tablist" aria-label="Área de acesso">
         ${AREAS.map(([k, t]) => html`<button type="button" role="tab" id=${'aba-' + k} aria-selected=${area === k} aria-controls="entrada-form" class=${area === k ? 'sim' : ''} onClick=${() => troca(k)}>${t}</button>`)}
