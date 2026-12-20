@@ -1,0 +1,104 @@
+// Logomarca: pede a criação ao Claude, monta as versões em vetor e gera os arquivos e o mini manual.
+import { S, gravar, pedirLogo, pedirImagem, resolver, endereco } from './dados.js';
+import { textoDoPedido, textoDaIdeia, ESQUEMA, SISTEMA, LETRAS, ESTILOS } from './logo-pedido.js';
+import { lerFormas, leva, levaForma, caixa, svgDe, imagemDe, pdfDe, epsDe, rgb } from './vetor.js';
+import { abrirLetra } from './letra.js';
+import { carregarImagem } from './motor.js';
+import { zip, limpo, baixar } from './exportar.js';
+
+// ---------- pedido
+export const lado = () => { const l = S.logo = S.logo || {}; for (const [k, v] of [['nome', ''], ['slogan', ''], ['ideia', ''], ['refs', []], ['desenhos', []], ['tracos', []], ['propostas', []], ['ideias', []]]) if (l[k] == null) l[k] = v; return l; };
+export const mudaLogo = (c) => { Object.assign(lado(), c); gravar('logomarca'); };
+async function jpeg(src, max = 1100) { const im = await carregarImagem(await endereco(src).catch(() => resolver(src))); if (!im) return null; const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)); }
+export function riscar(x, tracos, w, h) { x.lineCap = x.lineJoin = 'round'; for (const t of tracos) { const p = t.p; x.globalCompositeOperation = t.b ? 'destination-out' : 'source-over'; x.strokeStyle = t.c || '#10151f'; x.lineWidth = t.l * w; x.beginPath(); x.moveTo(p[0] * w, p[1] * h); if (p.length === 2) x.lineTo(p[0] * w + 0.01, p[1] * h); for (let i = 2; i < p.length - 2; i += 2) x.quadraticCurveTo(p[i] * w, p[i + 1] * h, (p[i] + p[i + 2]) / 2 * w, (p[i + 1] + p[i + 3]) / 2 * h); if (p.length > 2) x.lineTo(p[p.length - 2] * w, p[p.length - 1] * h); x.stroke(); } x.globalCompositeOperation = 'source-over'; }
+function desenhoFeito(tracos) { if (!tracos.some((t) => !t.b)) return null; const a = document.createElement('canvas'); a.width = 1000; a.height = 800; riscar(a.getContext('2d'), tracos, 1000, 800); const c = document.createElement('canvas'); c.width = 1000; c.height = 800; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 800); x.drawImage(a, 0, 0); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); }
+const HEX = /^#[0-9a-f]{6}$/i, luz = (h) => { const [r, g, b] = rgb(h).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contraste = (a, b) => { const x = luz(a), y = luz(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const hex = (v) => '#' + v.map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
+function legivel(c, fundo, min) { const alvo = luz(fundo) > 0.4 ? 0 : 255; let v = rgb(c); for (let i = 0; i < 24 && contraste(hex(v), fundo) < min; i++) v = v.map((n) => n + (alvo - n) * 0.1); return hex(v); }
+// confere tudo o que chegou antes de usar: forma, letra e cores
+export function conferir(p) {
+  if (!p || typeof p !== 'object' || !p.nome || !p.simbolo) throw new Error('A resposta veio incompleta. Tente de novo.'); lerFormas(p.simbolo);
+  const ids = LETRAS.map((l) => l[0]), n = (v, a, b, d) => (isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d), t = (v, m) => String(v || '').slice(0, m), e = HEX.test(p.fundo_escuro) && luz(p.fundo_escuro) < 0.12 ? p.fundo_escuro.toLowerCase() : '#0b101c';
+  const cs = (c, f, tinta) => { const o = {}; for (const k of ['c1', 'c2', 'c3', 'tinta']) o[k] = legivel(HEX.test((c || {})[k]) ? c[k] : k === 'tinta' ? tinta : '#3b7bf5', f, k === 'tinta' ? 4.5 : k === 'c1' ? 2.2 : 1.5); return o; };
+  return { titulo: t(p.titulo, 60) || 'Proposta', conceito: t(p.conceito, 500), ligacao: t(p.ligacao, 400), simbolo: p.simbolo, nome: { texto: t(p.nome.texto, 60) || lado().nome, letra: ids.includes(p.nome.letra) ? p.nome.letra : 'Urbanist-Bold', espaco: n(p.nome.espaco, -0.08, 0.4, 0), cor: p.nome.cor === 'c1' ? 'c1' : 'tinta' }, slogan: { texto: t((p.slogan || {}).texto, 90), letra: ids.includes((p.slogan || {}).letra) ? p.slogan.letra : 'Urbanist-Medium', espaco: n((p.slogan || {}).espaco, 0, 0.4, 0.04) }, proporcao: n(p.proporcao, 1.2, 3, 2), cores: cs(p.cores, '#ffffff', '#10151f'), cores_escuro: cs(p.cores_escuro, e, '#ffffff'), fundo_escuro: e };
+}
+export async function criar({ caminho, anterior, ajuste }) {
+  const l = lado(), ds = (await Promise.all([desenhoFeito(l.tracos), ...l.desenhos.map((d) => jpeg(d.src))])).filter(Boolean), is = (await Promise.all(!anterior && l.inspira ? [jpeg(l.inspira)] : [])).filter(Boolean), rs = (await Promise.all(l.refs.map((r) => jpeg(r.src)))).filter(Boolean).slice(0, 8 - ds.length - is.length), limpa = anterior && { ...anterior, id: undefined, caminho: undefined, em: undefined, marca: undefined };
+  const pedido = { nome: l.nome.trim(), slogan: l.slogan.trim(), ideia: l.ideia.trim(), caminho, desenhos: ds.length, inspira: is.length, refs: rs.length, anterior: limpa, ajuste }, imagens = [...ds, ...is, ...rs];
+  const r = await pedirLogo(pedido, `${SISTEMA}\n\n${textoDoPedido(pedido)}${imagens.length ? `\n\nAbra com a ferramenta de leitura, nesta ordem: ${imagens.map((_, i) => `imagem${i + 1}.jpg`).join(', ')}.` : ''}\n\nResponda somente com um JSON neste formato:\n${JSON.stringify(ESQUEMA)}`, imagens), a = r.indexOf('{'), b = r.lastIndexOf('}');
+  let j; try { j = JSON.parse(r.slice(a, b + 1)); } catch { throw new Error('O Claude respondeu sem o formato combinado. Tente de novo.'); }
+  if (j.erro) throw new Error(j.erro); return { ...conferir(j), id: 'lg_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), caminho: caminho || (anterior && anterior.caminho), em: Date.now() };
+}
+
+// ---------- ideias em imagem (o pedido está em logo-pedido.js)
+export { ESTILOS };
+// a Cloudflare só aceita referência menor que 512 x 512
+async function pequena(b) { const im = await createImageBitmap(b), k = Math.min(1, 500 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); }
+export async function ideiaEmImagem(i) {
+  const l = lado(), ds = (await Promise.all([desenhoFeito(l.tracos), ...l.desenhos.map((d) => jpeg(d.src))])).filter(Boolean).slice(0, 4), rs = (await Promise.all(l.refs.slice(0, 4 - ds.length).map((r) => jpeg(r.src)))).filter(Boolean);
+  const pedido = { nome: l.nome.trim(), ideia: l.ideia.trim(), estilo: i, desenhos: ds.length, refs: rs.length };
+  return pedirImagem('ideia', { pedido, texto: textoDaIdeia(pedido), imagens: await Promise.all([...ds, ...rs].map(pequena)) });
+}
+
+// ---------- versões
+export const VERSOES = [['deitada', 'Deitada'], ['empilhada', 'Empilhada'], ['simbolo', 'Símbolo'], ['nome', 'Só o nome']];
+export const TONS = [['cor', 'Colorida', 'Para fundo claro'], ['cor-escuro', 'Colorida clara', 'Para fundo escuro'], ['preta', 'Preta', 'Uma cor só'], ['branca', 'Branca', 'Uma cor só']];
+export const fundoDe = (p, tom) => (tom === 'cor' || tom === 'preta' ? '#ffffff' : p.fundo_escuro);
+export async function letrasDe(p) { const [a, b] = await Promise.all([abrirLetra(p.nome.letra), p.slogan.texto ? abrirLetra(p.slogan.letra) : null]); return { nome: a, slogan: b }; }
+// devolve { w, h, formas } com a peça encostada nas bordas; a altura da maiúscula do nome vale 100
+export function montar(p, versao, tom, L) {
+  const C = tom === 'preta' ? { c1: '#000000', c2: '#000000', c3: '#000000', tinta: '#000000' } : tom === 'branca' ? { c1: '#ffffff', c2: '#ffffff', c3: '#ffffff', tinta: '#ffffff' } : tom === 'cor' ? p.cores : p.cores_escuro, formas = [], cap = 100, k = cap / (L.nome.maiuscula / L.nome.em), tn = L.nome.texto(p.nome.texto, k, p.nome.espaco), nf = { segs: tn.segs, cor: C[p.nome.cor] }, nb = caixa([nf]), sb0 = lerFormas(p.simbolo), sb = caixa(sb0);
+  const simb = (alt, x, y) => { const e = alt / sb.h; for (const f of sb0) formas.push({ ...levaForma(f, [e, 0, 0, e, x - sb.x * e, y - sb.y * e]), cor: C[f.cor] }); return sb.w * e; }, poe = (f, x, y) => formas.push({ ...f, segs: leva(f.segs, [1, 0, 0, 1, x, y]) });
+  let sf = null, sl = null; if (p.slogan.texto && L.slogan) { const t1 = L.slogan.texto(p.slogan.texto, 100, p.slogan.espaco), b1 = caixa([{ segs: t1.segs }]), limite = versao === 'empilhada' ? nb.w * 1.15 : nb.w, tam = Math.max(17, Math.min(40, 100 * limite / Math.max(1, b1.w))); sf = { segs: L.slogan.texto(p.slogan.texto, tam, p.slogan.espaco).segs, cor: C.tinta }; sl = caixa([sf]); }
+  const bloco = (x, y, meio) => { const w = Math.max(nb.w, sl ? sl.w : 0); poe(nf, x - nb.x + (meio ? (w - nb.w) / 2 : 0), y - nb.y); if (sf) poe(sf, x - sl.x + (meio ? (w - sl.w) / 2 : 0), y + nb.h + 24 - sl.y); return w; }, hb = nb.h + (sl ? 24 + sl.h : 0);
+  if (versao === 'simbolo') simb(400, 0, 0);
+  else if (versao === 'nome') bloco(0, 0);
+  else if (versao === 'deitada') { const alt = cap * p.proporcao * (sl ? 1.12 : 1), w = simb(alt, 0, 0), base = -nb.y, temAlta = /[A-ZÀ-Ý0-9]/.test(p.nome.texto), miolo = temAlta ? cap : L.nome.minuscula / L.nome.em * k, centro = sl ? hb / 2 : base - miolo / 2; bloco(w + Math.max(30, alt * 0.2), alt / 2 - centro); }
+  else { const alt = cap * Math.max(2.1, p.proporcao * 1.25), larg = sb.w * alt / sb.h, w = Math.max(nb.w, sl ? sl.w : 0); simb(alt, Math.max(0, (w - larg) / 2), 0); bloco(Math.max(0, (larg - w) / 2), alt + cap * 0.5, true); }
+  const cx = caixa(formas); return { w: cx.w, h: cx.h, formas: formas.map((f) => levaForma(f, [1, 0, 0, 1, -cx.x, -cx.y])) };
+}
+
+// ---------- arquivos
+export const FORMATOS = [['png', 'PNG', 'Fundo transparente, para o dia a dia'], ['jpg', 'JPEG', 'Com fundo, para e-mail e documentos'], ['svg', 'SVG', 'Vetor para sites e apps'], ['ai', 'AI', 'Abre e edita no Illustrator'], ['pdf', 'PDF vetorizado', 'Para gráfica: não perde qualidade'], ['eps', 'EPS vetorizado', 'Para bordado, adesivo e brindes']];
+const margemDe = (d) => Math.max(d.w, d.h) * 0.12;
+export async function arquivo(p, versao, tom, f, L) {
+  const d = montar(p, versao, tom, L || await letrasDe(p)), t = p.nome.texto;
+  if (f === 'svg') return new Blob([svgDe(d, { titulo: t })], { type: 'image/svg+xml' }); if (f === 'png') return imagemDe(d, { lado: 3000 });
+  if (f === 'jpg') return imagemDe(d, { lado: 3000, fundo: fundoDe(p, tom), margem: margemDe(d), tipo: 'image/jpeg', quadrada: versao === 'simbolo' }); if (f === 'eps') return epsDe(d, t);
+  const b = await pdfDe([d], { titulo: t }); return f === 'ai' ? new Blob([b], { type: 'application/postscript' }) : b;
+}
+export const nomeDoArquivo = (p, versao, tom, f) => `${limpo(p.nome.texto).toLowerCase()}_${versao}_${tom}.${f}`;
+export async function pacoteDaMarca(p, comManual, aoAndar = () => {}) {
+  const L = await letrasDe(p), a = [], raiz = limpo(p.nome.texto), total = VERSOES.length * TONS.length; let n = 0;
+  for (const [v, vn] of VERSOES) for (const [t] of TONS) { a.push(...await Promise.all(FORMATOS.map(async ([f, fn]) => ({ nome: `${raiz}/${fn.replace(/ .*/, '')}/${limpo(vn)}/${nomeDoArquivo(p, v, t, f)}`, blob: await arquivo(p, v, t, f, L) })))); aoAndar(++n, total); }
+  if (comManual) a.push({ nome: `${raiz}/Mini-manual-${raiz}.pdf`, blob: await manualPdf(p) });
+  const c = (o) => ['c1', 'c2', 'c3'].filter((k) => p.simbolo.includes(k)).map((k) => o[k]).join(', ');
+  a.push({ nome: `${raiz}/LEIA-ME.txt`, blob: new Blob(['\ufeff' + [`Logomarca ${p.nome.texto}`, '', 'Qual arquivo usar:', ...FORMATOS.map(([, n, d]) => `- ${n}: ${d}.`), '', 'Cores:', ...TONS.map(([, n, d]) => `- ${n}: ${d.toLowerCase()}.`), '', `Cores no fundo claro: ${c(p.cores)}, nome ${p.cores.tinta}`, `Cores no fundo escuro: ${c(p.cores_escuro)}, nome ${p.cores_escuro.tinta}`, '', `Letra do nome: ${p.nome.letra.replace('-', ' ')} (licença livre OFL). O nome já está em curvas: não precisa instalar a fonte.`].join('\r\n')], { type: 'text/plain' }) });
+  return zip(a);
+}
+export { baixar, limpo };
+
+// ---------- mini manual: as mesmas páginas viram prévia na tela (SVG) e PDF com texto selecionável
+const W = 1600, H = 900, ret = (x, y, w, h, cor, r = 0) => ({ segs: r ? [['M', x + r, y], ['L', x + w - r, y], ['C', x + w - r * 0.448, y, x + w, y + r * 0.448, x + w, y + r], ['L', x + w, y + h - r], ['C', x + w, y + h - r * 0.448, x + w - r * 0.448, y + h, x + w - r, y + h], ['L', x + r, y + h], ['C', x + r * 0.448, y + h, x, y + h - r * 0.448, x, y + h - r], ['L', x, y + r], ['C', x, y + r * 0.448, x + r * 0.448, y, x + r, y], ['Z']] : [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']], cor }), linha = (x, y, a, b, cor, l = 1.5) => ({ segs: [['M', x, y], ['L', a, b]], cor, traco: { l, ponta: 'butt', junta: 'miter' } });
+const cabe = (d, x, y, w, h, m = null) => { const k = Math.min(w / d.w, h / d.h), b = [k, 0, 0, k, x + (w - d.w * k) / 2, y + (h - d.h * k) / 2]; return d.formas.map((f) => levaForma(levaForma(f, b), m || [1, 0, 0, 1, 0, 0])); };
+export async function manual(p) {
+  const L = await letrasDe(p), [leve, forte] = await Promise.all([abrirLetra('Urbanist-Light'), abrirLetra('Urbanist-Bold')]), M = (v, t) => montar(p, v, t, L), esc = p.fundo_escuro, ink = '#10151f', cz = '#5b6577', fio = '#dfe4ec', gelo = '#f4f6fa', pg = [], usa = ['c1', 'c2', 'c3'].filter((k) => new RegExp(`["']${k}["']`).test(p.simbolo) || (k === 'c1' && p.nome.cor === 'c1')); if (!usa.length) usa.push('c1');
+  const T = (x, y, t, tam = 24, o = {}) => ({ txt: t, x, y, tam, cor: ink, ...o }), quebra = (t, tam, w, o = {}) => { const f = o.forte ? forte : leve, r = []; let a = ''; for (const pl of String(t).split(/\s+/)) { const n = a ? a + ' ' + pl : pl; if (a && f.largura(n, tam) > w) { r.push(a); a = pl; } else a = n; } a && r.push(a); return r; }, bloco = (x, y, t, tam, w, o = {}) => quebra(t, tam, w, o).map((l, i) => T(x, y + i * tam * 1.42, l, tam, o));
+  const pagina = (tit, sub, itens) => pg.push({ w: W, h: H, titulo: tit, formas: [ret(0, 0, W, H, '#ffffff'), T(90, 138, tit, 54), ...bloco(90, 190, sub, 23, 1100, { cor: cz }), ...itens, linha(90, 838, W - 90, 838, fio), T(90, 868, p.nome.texto, 17, { cor: cz }), T(W - 110, 868, String(pg.length + 1), 17, { cor: cz })] });
+  pg.push({ w: W, h: H, titulo: 'Capa', formas: [ret(0, 0, W, H, esc), ...cabe(M('empilhada', 'cor-escuro'), 450, 190, 700, 420), T(90, 826, 'Mini manual da marca', 26, { cor: '#ffffff' }), T(W - 90 - leve.largura(String(new Date().getFullYear()), 26), 826, String(new Date().getFullYear()), 26, { cor: '#ffffff' })] });
+  pagina('A ideia', p.titulo, [ret(860, 250, 650, 530, gelo, 28), ...cabe(M('simbolo', 'cor'), 985, 325, 400, 380), ...bloco(90, 350, p.conceito, 36, 660), ...bloco(90, 350 + quebra(p.conceito, 36, 660).length * 51 + 34, p.ligacao, 24, 640, { cor: cz })]);
+  const quadro = (i, n, d, f, tit, txt, cor) => { const x = 90 + (i % 2) * 725, y = 250 + (i >> 1) * 290; return [ret(x, y, 695, 220, f, 22), ...(f === '#ffffff' ? [{ ...ret(x, y, 695, 220, fio, 22), traco: { l: 1.5, ponta: 'butt', junta: 'miter' } }] : []), ...cabe(d, x + 120, y + 42, 455, 136), T(x, y + 252, tit, 20, { forte: 1 }), T(x + forte.largura(tit, 20) + 14, y + 252, txt, 20, { cor: cz })]; };
+  pagina('As versões', 'Use a deitada sempre que couber. As outras entram quando o espaço pedir.', [['deitada', 'A principal: sites, documentos e fachadas'], ['empilhada', 'Espaços quadrados e altos'], ['simbolo', 'Foto de perfil, ícone e carimbo'], ['nome', 'Quando o símbolo já aparece por perto']].flatMap(([v, t], i) => quadro(i, 0, M(v, 'cor'), gelo, VERSOES[i][1], t)));
+  pagina('Qual usar em cada fundo', 'Escolha sempre a que aparece melhor.', TONS.flatMap(([t, n, d], i) => quadro(i, 0, M('deitada', t), t === 'cor' ? '#ffffff' : t === 'preta' ? '#e9edf3' : t === 'branca' ? usa[0] && contraste(p.cores[usa[0]], '#ffffff') > 3 ? p.cores[usa[0]] : esc : esc, n, d)));
+  { const d = M('deitada', 'cor'), k = Math.min(640 / d.w, 190 / d.h), w = d.w * k, h = d.h * k, X = h * 0.25, x = 130 + X, y = 340 + X, tr = (a, b, c, e) => ({ ...ret(a, b, c, e, p.cores[usa[0]]), traco: { l: 1.5, ponta: 'butt', junta: 'miter' } }), q = M('simbolo', 'cor');
+    pagina('Espaço e tamanho', 'A logo precisa respirar e não pode ficar pequena demais.', [ret(x - X, y - X, w + 2 * X, h + 2 * X, gelo), tr(x - X, y - X, w + 2 * X, h + 2 * X), tr(x, y, w, h), ...cabe(d, x, y, w, h), T(x - X, y + h + X + 42, 'Área livre', 22, { forte: 1 }), ...bloco(x - X, y + h + X + 76, 'Deixe em volta, no mínimo, um quarto da altura da logo. Nada entra nesse espaço.', 21, 620, { cor: cz }), linha(980, 270, 980, 780, fio), T(1040, 300, 'Menor tamanho', 22, { forte: 1 }), ...cabe(d, 1040, 350, 120, 46, [1, 0, 0, 1, 0, 0]), T(1240, 382, 'Deitada: 120 px ou 30 mm', 22, { cor: cz }), ...cabe(q, 1080, 450, 32, 32), T(1240, 475, 'Símbolo: 24 px ou 6 mm', 22, { cor: cz }), ...bloco(1040, 570, 'Abaixo disso, use só o símbolo.', 21, 440, { cor: cz })]); }
+  { const am = [...usa.map((k, i) => [['Principal', 'Segunda', 'Terceira'][i], p.cores[k]]), ['Nome', p.cores.tinta], ['Fundo escuro', esc], ['Branco', '#ffffff']].filter((a, i, l) => l.findIndex((b) => b[1] === a[1]) === i), g = 20, w = (1420 - g * (am.length - 1)) / am.length;
+    pagina('As cores', 'Copie o código e use sempre o mesmo. Os valores de CMYK são aproximados: peça uma prova à gráfica.', am.flatMap(([n, c], i) => { const x = 90 + i * (w + g), [r, v, b] = rgb(c), K = 1 - Math.max(r, v, b) / 255, q = (z) => (K >= 1 ? 0 : Math.round((1 - z / 255 - K) / (1 - K) * 100)); return [ret(x, 270, w, 300, c, 22), ...(luz(c) > 0.85 ? [{ ...ret(x, 270, w, 300, fio, 22), traco: { l: 1.5, ponta: 'butt', junta: 'miter' } }] : []), T(x, 616, n, 22, { forte: 1 }), T(x, 654, 'HEX ' + c.toUpperCase(), 19, { cor: cz }), T(x, 684, `RGB ${r} ${v} ${b}`, 19, { cor: cz }), T(x, 714, `CMYK ${q(r)} ${q(v)} ${q(b)} ${Math.round(K * 100)}`, 19, { cor: cz })]; })); }
+  { const am = (t, tam, x, y) => ({ segs: leva(L.nome.texto(t, tam).segs, [1, 0, 0, 1, x, y]), cor: ink }), ital = /Italic/.test(p.nome.letra);
+    pagina('A letra', `${p.nome.letra.replace(/([a-z])([A-Z])/g, '$1 $2').replace('-', ' ')}, a mesma do nome. É gratuita, inclusive para uso comercial.`, [am('Aa', 330, 80, 590), am('ABCDEFGHIJKLM', 62, 720, 360), am('NOPQRSTUVWXYZ', 62, 720, 440), am('abcdefghijklmnopqrstuvwxyz', 44, 720, 530), am('0123456789 &?!', 62, 720, 625), T(90, 740, 'Títulos', 22, { forte: 1 }), T(90, 772, 'Use a letra da marca em frases curtas.', 21, { cor: cz }), T(720, 740, 'Textos longos', 22, { forte: 1 }), T(720, 772, ital ? 'Prefira a versão reta da mesma família.' : 'Use uma versão mais leve da mesma família.', 21, { cor: cz })]); }
+  { const d = M('deitada', 'cor'), E = M('deitada', 'cor-escuro'), outra = { ...d, formas: d.formas.map((f, i) => ({ ...f, cor: i % 2 ? '#d94f9b' : '#e2a21b' })) }, cel = (i, f, formas, t) => { const x = 90 + (i % 3) * 480, y = 250 + Math.floor(i / 3) * 290; return [ret(x, y, 460, 215, f, 22), ...formas(x, y), { segs: [['M', x + 8, y + 244], ['L', x + 20, y + 256], ['M', x + 20, y + 244], ['L', x + 8, y + 256]], cor: '#d3293d', traco: { l: 3, ponta: 'round', junta: 'round' } }, T(x + 34, y + 257, t, 20, { cor: cz })]; }, em = (D, m) => (x, y) => cabe(D, x + 80, y + 55, 300, 105, m && m(x + 230, y + 107));
+    pagina('O que não fazer', 'Para a marca ser lembrada, ela precisa aparecer sempre igual.', [...cel(0, gelo, em(d, (a, b) => [1.22, 0, 0, 0.62, a - a * 1.22, b - b * 0.62]), 'Não estique nem achate'), ...cel(1, gelo, em(d, (a, b) => { const c = Math.cos(-0.22), s = Math.sin(-0.22); return [c, s, -s, c, a - a * c + b * s, b - a * s - b * c]; }), 'Não incline'), ...cel(2, gelo, em(outra), 'Não troque as cores'), ...cel(3, esc, em({ ...d, formas: d.formas.map((f) => ({ ...f, cor: hex(rgb(esc).map((v) => v + 26)) })) }), 'Não use sem contraste'), ...cel(4, gelo, (x, y) => [...cabe({ ...d, formas: d.formas.map((f) => ({ ...f, cor: '#b9c1ce' })) }, x + 90, y + 66, 300, 105), ...cabe(d, x + 80, y + 55, 300, 105)], 'Não ponha sombra nem efeito'), ...cel(5, gelo, (x, y) => [...cabe(d, x + 80, y + 55, 300, 105), T(x + 60, y + 182, 'Promoção imperdível só hoje', 25, { forte: 1 }), ret(x + 372, y + 40, 60, 130, '#c5cedb', 8)], 'Não aperte com outros elementos')]); void E; }
+  return { paginas: pg, letras: { leve, forte } };
+}
+export async function manualPdf(p) { const m = await manual(p); return pdfDe(m.paginas, { titulo: 'Mini manual da marca ' + p.nome.texto, letras: m.letras, escala: 0.6 }); }
